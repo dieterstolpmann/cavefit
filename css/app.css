@@ -130,3 +130,9 @@ button.ring { border:0; padding:0; color:inherit; user-select:none; touch-action
 .splash .hold span { font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; }
 .splash .f { margin:6px 0 0; font-size:.85rem; color:var(--leise); }
 @media (prefers-reduced-motion:reduce) { .splash { transition:none; } }
+.gruss { margin:0 0 .3rem; font-weight:700; color:var(--akzent); }
+dialog.namen { width:min(92vw, 420px); border:1px solid var(--linie); border-radius:16px; background:var(--flaeche); color:var(--text); padding:1.2rem; }
+dialog.namen::backdrop { background:rgba(0,0,0,.45); }
+dialog.namen h2 { margin:0 0 .5rem; font-size:1.3rem; }
+dialog.namen label { display:block; margin:.8rem 0 .2rem; font-weight:600; }
+dialog.namen .eingabe { width:100%; }

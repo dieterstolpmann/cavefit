@@ -1,10 +1,32 @@
 // Alle Daten bleiben auf diesem Gerät (Browser-Speicher, Schlüssel „cavefit.daten“). Kein Konto, nichts wird hochgeladen.
+// Verlaufseinträge bekommen eine Kennung (id): neue zufällig, alte aus Datum, Einheit, Werten und Reihenfolge (ohne Zufall),
+// damit dieselbe Einheit nach Sicherung und Wiederherstellung nicht doppelt auftaucht.
+function neueKennung() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function verlaufKennungen(liste) {
+  const zaehl = {};
+  return liste.map(e => {
+    if (e.id) return e;
+    const schluessel = [e.datum, e.einheit, e.sekunden, e.stimmung, e.urteil].join('|');
+    zaehl[schluessel] = (zaehl[schluessel] || 0) + 1;
+    return Object.assign({}, e, { id: 'alt-' + schluessel + '#' + zaehl[schluessel] });
+  });
+}
+// Zwei Verlaufslisten zusammenführen: ohne Dubletten (nach id), nach Datum sortiert, gleiche Tage in ihrer Reihenfolge
+function verlaufZusammen(a, b) {
+  const gesehen = new Set(), liste = [];
+  [...a, ...b].forEach(e => { if (!gesehen.has(e.id)) { gesehen.add(e.id); liste.push(e); } });
+  return liste.sort((x, y) => (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : 0));
+}
+// Name: ohne Steuerzeichen, höchstens 30 Zeichen
+function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 30); }
+
 (function () {
   const SCHLUESSEL = 'cavefit.daten';
   const vorgabe = () => ({
     einstellungen: { dauer: 10, ziel: 3, trainingstage: [0, 2, 4], pause: 10, zaehlweise: 'tippen', aufwaermen: true,
-      ton: true, wach: true, startbild: true, figur: 'frau', meiden: [] },
-    verlauf: [],    // { datum, einheit, sekunden, stimmung, urteil, uebungen: [{ id, wert }] }
+      ton: true, wach: true, startbild: true, figur: 'frau', meiden: [], name: '', nameGefragt: false },
+    verlauf: [],    // { id, datum, einheit, sekunden, stimmung, urteil, uebungen: [{ id, wert }] }
+    archiv: [],     // Verlauf aus der Zeit vor dem Zurücksetzen (wiederherstellbar), gleiche Form wie verlauf
     plan: {},       // Tag 0 (Montag) bis 6 (Sonntag): { art: 'ue' | 'video', video, liste: [{ id, wert, pause, runden }] }
     eigene: [],     // { id, name, art, artText, notiz }
     befinden: { datum: '', werte: {} },
@@ -18,6 +40,8 @@
       daten.einstellungen = Object.assign(vorgabe().einstellungen, gespeichert.einstellungen || {});
     }
   } catch (e) { /* kein Speicher oder beschädigt: mit Vorgaben starten */ }
+  daten.verlauf = verlaufKennungen(Array.isArray(daten.verlauf) ? daten.verlauf : []);
+  daten.archiv = verlaufKennungen(Array.isArray(daten.archiv) ? daten.archiv : []);
 
   window.store = {
     daten,

@@ -5,6 +5,7 @@
   const q = location.search;
   if (!E().startbild || q.includes('splash=aus') || (navigator.webdriver && !q.includes('splash=an'))) {
     el.remove();
+    nachStartbild();
     return;
   }
   el.innerHTML = '<div class="o"><h2>CAVEfit</h2><p class="spruch">Aktiv, beweglich, entspannt – direkt zu Hause.</p>'
@@ -23,7 +24,7 @@
     removeEventListener('pointerup', ausblenden);
     removeEventListener('pointercancel', ausblenden);
     el.classList.add('weg');
-    setTimeout(() => el.remove(), 500);
+    setTimeout(() => { el.remove(); nachStartbild(); }, 500);
   }
   addEventListener('pointerdown', halten);
   addEventListener('pointerup', ausblenden);

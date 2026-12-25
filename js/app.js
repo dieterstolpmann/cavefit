@@ -104,6 +104,9 @@ document.addEventListener('click', e => {
     case 'eigen-weg': return eigeneLoeschen(d.arg);
     case 'daten-sichern': return datenSichern();
     case 'daten-laden': return document.getElementById('datei').click();
+    case 'name-weg': return nameLoeschen();
+    case 'stat-reset': return statistikZuruecksetzen();
+    case 'stat-wieder': return statistikWiederherstellen();
     case 'darstellung': Geruest.setzeDarstellung(d.wert); return zeichne();
     case 'dehnnach': dehnNach = d.wert; return zeichne();
     case 'plantag': planTag = Number(d.wert); return zeichne();
@@ -147,6 +150,15 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('submit', e => {
+  if (e.target.id === 'nameForm') {
+    e.preventDefault();
+    const name = saubererName(e.target.elements.name.value);
+    E().name = name;
+    E().nameGefragt = true;
+    store.sichern();
+    datenMeldung = name ? 'Dein Name ist gespeichert.' : 'Der Name ist leer und wurde entfernt.';
+    return zeichne();
+  }
   if (e.target.id !== 'eigenForm') return;
   e.preventDefault();
   const f = e.target.elements, name = f.name.value.trim();
@@ -157,6 +169,39 @@ document.addEventListener('submit', e => {
   store.sichern();
   zeichne();
 });
+
+// Statistik: Zurücksetzen legt den Verlauf ins Archiv (nichts geht verloren), Wiederherstellen führt ihn zurück
+function nameLoeschen() {
+  if (!confirm('Deinen Namen auf diesem Gerät löschen? Die App fragt dann nicht erneut nach.')) return;
+  E().name = '';
+  store.sichern();
+  datenMeldung = 'Der Name wurde gelöscht.';
+  zeichne();
+}
+function statistikZuruecksetzen() {
+  const n = S().verlauf.length;
+  if (!n) return;
+  if (!confirm('Die Statistik zurücksetzen? Dabei verschwinden ' + n + ' Einheit' + (n === 1 ? '' : 'en')
+    + ' mit Haken, Gefühl und Bewertungen aus der Anzeige. Plan, Einstellungen, Name und eigene Übungen bleiben. '
+    + 'Der bisherige Stand wird auf diesem Gerät aufbewahrt und lässt sich wiederherstellen. Wirklich zurücksetzen?')) {
+    datenMeldung = 'Nichts wurde zurückgesetzt.';
+    return zeichne();
+  }
+  S().archiv = verlaufZusammen(S().archiv, S().verlauf);
+  S().verlauf = [];
+  store.sichern();
+  datenMeldung = 'Die Statistik ist zurückgesetzt. Der alte Stand bleibt aufbewahrt und lässt sich wiederherstellen.';
+  zeichne();
+}
+function statistikWiederherstellen() {
+  const n = S().archiv.length;
+  if (!n) return;
+  S().verlauf = verlaufZusammen(S().archiv, S().verlauf);
+  S().archiv = [];
+  store.sichern();
+  datenMeldung = n + ' Einheit' + (n === 1 ? '' : 'en') + ' wiederhergestellt. Neue Einträge seit dem Zurücksetzen sind erhalten geblieben.';
+  zeichne();
+}
 
 // Bilder: Figur 2 nimmt die Figur 1, fehlt auch die, steht „Bild folgt“
 document.addEventListener('error', e => {
@@ -214,6 +259,9 @@ function datenPruefen(text) {
   const v = store.vorgabe();
   const e = d.einstellungen && typeof d.einstellungen === 'object' ? d.einstellungen : {};
   const einst = v.einstellungen;
+  // Fehlen Name oder Archiv (ältere Sicherung), bleibt, was auf diesem Gerät steht
+  einst.name = typeof e.name === 'string' ? saubererName(e.name) : S().einstellungen.name;
+  einst.nameGefragt = typeof e.nameGefragt === 'boolean' ? e.nameGefragt : S().einstellungen.nameGefragt;
   if (DAUERN.includes(e.dauer)) einst.dauer = e.dauer;
   if ([3, 4].includes(e.ziel)) einst.ziel = e.ziel;
   if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
@@ -228,12 +276,14 @@ function datenPruefen(text) {
     .map(x => ({ id: x.id, name: x.name.slice(0, 60), art: x.art, artText: String(x.artText || '').slice(0, 20), notiz: String(x.notiz || '').slice(0, 200) }));
   const bekannt = id => UEBUNGEN.some(u => u.id === id) || eigene.some(x => x.id === id);
 
-  const verlauf = (Array.isArray(d.verlauf) ? d.verlauf : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum) && zahl(x.sekunden, 0, 86400))
-    .map(x => ({ datum: x.datum, einheit: String(x.einheit || '').slice(0, 80), sekunden: Math.round(x.sekunden),
+  const verlaufPruefen = liste => verlaufKennungen((Array.isArray(liste) ? liste : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum) && zahl(x.sekunden, 0, 86400))
+    .map(x => ({ id: typeof x.id === 'string' && x.id.length <= 200 ? x.id : undefined, datum: x.datum, einheit: String(x.einheit || '').slice(0, 80), sekunden: Math.round(x.sekunden),
       stimmung: ['frisch', 'gut', 'muede', ''].includes(x.stimmung) ? x.stimmung : '',
       urteil: ['leicht', 'passt', 'schwer', ''].includes(x.urteil) ? x.urteil : '',
       uebungen: (Array.isArray(x.uebungen) ? x.uebungen : []).filter(u => u && bekannt(u.id) && zahl(u.wert, 0, 100000))
-        .map(u => ({ id: u.id, wert: Math.round(u.wert) })) }));
+        .map(u => ({ id: u.id, wert: Math.round(u.wert) })) })));
+  const verlauf = verlaufPruefen(d.verlauf);
+  const archiv = Array.isArray(d.archiv) ? verlaufPruefen(d.archiv) : S().archiv;
 
   const plan = {};
   if (d.plan && typeof d.plan === 'object') {
@@ -257,7 +307,7 @@ function datenPruefen(text) {
   if (d.stufen && typeof d.stufen === 'object') {
     Object.keys(d.stufen).forEach(k => { if (bekannt(k) && [0, 1, 2].includes(d.stufen[k])) stufen[k] = d.stufen[k]; });
   }
-  return { ok: true, daten: { einstellungen: einst, verlauf, plan, eigene, befinden, stufen } };
+  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen } };
 }
 
 // ---------- Start ----------

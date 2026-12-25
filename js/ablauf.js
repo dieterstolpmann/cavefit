@@ -164,7 +164,7 @@ function fertigZeigen() {
     '<button type="button" data-a="' + feld + '" data-wert="' + w + '"' + (lauf[feld] === w ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</div>';
   ablaufEl().innerHTML = '<div class="ablauf-kopf"><span></span><span></span></div>'
     + '<div class="ablauf-mitte"><div class="ring" style="--teil:1"><span>✓</span></div>'
-    + '<h2>Geschafft!</h2><p>Etwa ' + min + ' Minuten. Wie fühlst du dich?</p>'
+    + '<h2>' + (nameVon() ? 'Geschafft, ' + sauber(nameVon()) + '!' : 'Geschafft!') + '</h2><p>Etwa ' + min + ' Minuten. Wie fühlst du dich?</p>'
     + wahl('stimmung', [['frisch', 'Frisch'], ['gut', 'Gut'], ['muede', 'Müde']])
     + '<p>Wie war die Einheit?</p>'
     + wahl('urteil', [['leicht', 'Zu leicht'], ['passt', 'Passt'], ['schwer', 'Zu schwer']])
@@ -176,7 +176,7 @@ function ablaufSpeichern() {
   if (!lauf) return;
   if (lauf.gezaehlt > 0) {
     S().verlauf.push({
-      datum: heuteISO(), einheit: lauf.titel, sekunden: Math.round(lauf.gezaehlt),
+      id: neueKennung(), datum: heuteISO(), einheit: lauf.titel, sekunden: Math.round(lauf.gezaehlt),
       stimmung: lauf.stimmung, urteil: lauf.urteil,
       uebungen: Object.keys(lauf.ergebnis).map(id => ({ id, wert: lauf.ergebnis[id] }))
     });

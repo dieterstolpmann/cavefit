@@ -69,6 +69,7 @@ function heuteSeite() {
     ? '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer">Video öffnen</a>'
     : '<button type="button" class="gross" data-a="los" data-quelle="heute">Los geht’s</button>';
   const hero = karte('<div class="heute"><img src="img/icon-512.png" alt="">'
+    + (nameVon() ? '<p class="gruss">Hallo, ' + sauber(nameVon()) + '!</p>' : '')
     + '<h2>' + sauber(h.titel) + '</h2>'
     + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.') + '</p>'
     + start
@@ -197,10 +198,19 @@ function tabelle(werte, namen, einheit) {
 function diagramm(titel, werte, namen, einheit, unter) {
   return '<div class="text"><p><b>' + titel + '</b>' + (unter ? '<br><small>' + unter + '</small>' : '') + '</p>' + saeulen(werte, namen, einheit) + tabelle(werte, namen, einheit) + '</div>';
 }
+// Zurücksetzen und Wiederherstellen der Statistik (Ereignisse in app.js)
+function statistikAktionen() {
+  const knoepfe = [];
+  if (S().verlauf.length) knoepfe.push('<button type="button" class="neben" data-a="stat-reset">Statistik zurücksetzen</button>');
+  if (S().archiv.length) knoepfe.push('<button type="button" class="neben" data-a="stat-wieder">Zurückgesetzte Statistik wiederherstellen</button>');
+  return knoepfe.length ? '<div class="knoepfe">' + knoepfe.join('') + '</div>' : '';
+}
 function verlaufSeite() {
   const minuten = minutenJeTag();
+  const meldung = datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '';
+  const aktion = statistikAktionen();
   if (!S().verlauf.length) {
-    return ['Fortschritt', 'Noch keine Einheit', karte(text('<p>Hier erscheint deine Statistik, sobald du eine Einheit abgeschlossen hast. Vorher gibt es keine Beispieldaten.</p>'))];
+    return ['Fortschritt', 'Noch keine Einheit', karte(text('<p>Hier erscheint deine Statistik, sobald du eine Einheit abgeschlossen hast. Vorher gibt es keine Beispieldaten.</p>')) + meldung + aktion];
   }
   const acht = [7, 6, 5, 4, 3, 2, 1, 0].map(k => minutenDerWoche(k, minuten));
   const namen8 = [7, 6, 5, 4, 3, 2, 1, 0].map(k => (k === 0 ? 'jetzt' : '−' + k));
@@ -220,11 +230,11 @@ function verlaufSeite() {
   const letzte = S().verlauf.slice(-5).reverse().map(e => '<div class="zeile">' + sym('verlauf') + '<span class="m"><b>' + deutschDatum(e.datum) + ' · ' + sauber(e.einheit)
     + '</b><small>' + Math.max(1, Math.round(e.sekunden / 60)) + ' Min' + (e.stimmung ? ' · ' + { frisch: 'Frisch', gut: 'Gut', muede: 'Müde' }[e.stimmung] : '') + '</small></span></div>').join('');
   return ['Fortschritt', 'Statistik und Entwicklung',
-    kacheln
+    meldung + kacheln
     + ab('Bewegung in Minuten') + karte(diagramm('Diese Woche', woche, WKURZ, 'Min') + diagramm('Letzte 8 Wochen', acht, namen8, 'Min', '−1 ist die Vorwoche'))
     + (uebungen ? ab('Deine Übungen') + karte(uebungen) : '')
     + ab('Wie du dich gefühlt hast') + karte(text('<p>In den letzten 30 Tagen: Frisch ' + st.frisch + ' · Gut ' + st.gut + ' · Müde ' + st.muede + '</p>'))
-    + ab('Zuletzt') + karte(letzte)];
+    + ab('Zuletzt') + karte(letzte) + aktion];
 }
 
 // ---------- Menü ----------
@@ -244,6 +254,10 @@ function menueSeite() {
   const darst = knopfReihe('darstellung', '', [['standard', 'Standard'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], Geruest.darstellung());
   return ['Menü', 'Einstellungen, Hilfe und Infos',
     karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Aktiv, beweglich, entspannt – direkt zu Hause.</small></span></div>')
+    + ab('Dein Name') + karte('<form id="nameForm" class="text"><p><label>Dein Name<input class="eingabe" name="name" maxlength="30" value="' + sauber(nameVon())
+      + '" placeholder="Vorname"></label></p><button type="submit" class="neben">Speichern</button>'
+      + (nameVon() ? '<button type="button" class="neben" data-a="name-weg">Name löschen</button>' : '')
+      + '<p><small>Bleibt nur auf diesem Gerät. Die App nutzt ihn an passenden Stellen.</small></p></form>')
     + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit')
       + '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>')
     + ab('Einstellungen') + karte(figuren
@@ -265,8 +279,8 @@ function menueSeite() {
 }
 function datenSeite() {
   return ['Daten sichern und laden', 'Auf diesem Gerät',
-    karte(text('<p>Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
-      + '<p><small>Die Datei enthält keine Konten und keine Namen, nur deine Einheiten und Einstellungen.</small></p>'))
+    karte(text('<p>Name, Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
+      + '<p><small>Die Datei enthält keine Konten. Sie enthält deinen Namen, deine Einheiten, die aufbewahrte Statistik und deine Einstellungen.</small></p>'))
     + '<div class="knoepfe"><button type="button" class="gross" data-a="daten-sichern">Daten sichern</button>'
     + '<button type="button" class="neben" data-a="daten-laden">Daten laden</button>'
     + '<input type="file" id="datei" accept="application/json,.json" hidden></div>'
@@ -279,11 +293,17 @@ function hilfeSeite() {
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
     ['Haken und Woche', 'Nach einer Einheit bekommt der Tag einen Haken. Danach fragt die App kurz, wie es dir geht und ob die Einheit zu leicht oder zu schwer war. Verpasste Tage werden nicht angemahnt.'],
+    ['Name und Statistik', 'Dein Name steht nur auf diesem Gerät und lässt sich im Menü ändern oder löschen. Die Statistik setzt du unter „Fortschritt“ zurück. Der alte Stand bleibt aufbewahrt und lässt sich wiederherstellen.'],
     ['Aufs Handy legen', 'Android: im Browser-Menü „App installieren“. iPhone: in Safari „Teilen“, dann „Zum Home-Bildschirm“.'],
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<ul class="text"><li>Erste nutzbare Version: Heute, Übungen, Wochenplan, Befinden, Dehnen und Fortschritt.</li>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.2.0</b></p><ul>'
+    + '<li>Beim ersten Start fragt die App nach deinem Namen und spricht dich damit an passenden Stellen an. Überspringen ist möglich; Ändern und Löschen geht im Menü.</li>'
+    + '<li>Fortschritt: Statistik zurücksetzen, mit Sicherheitsabfrage. Der alte Stand bleibt auf dem Gerät und lässt sich wiederherstellen.</li>'
+    + '<li>Daten sichern und laden enthalten jetzt Name und die aufbewahrte Statistik.</li></ul>'
+    + '<p><b>Version 0.1.0</b></p><ul>'
+    + '<li>Erste nutzbare Version: Heute, Übungen, Wochenplan, Befinden, Dehnen und Fortschritt.</li>'
     + '<li>Eigene Übungen, Daten sichern und laden, Startbild und Darstellung Hell oder Dunkel.</li></ul>'))];
 }
 function quellenSeite() {
@@ -292,7 +312,7 @@ function quellenSeite() {
     ['Übungsbilder', 'Die Bilder im Holzschnitt-Stil wurden mit Google Gemini erstellt. Sie stehen nicht unter der MIT-Lizenz des Quelltextes.'],
     ['Symbole', 'Die Linien-Symbole sind selbst gezeichnet. App-Bild: wie die Bilder oben, mit Google Gemini erstellt.'],
     ['Technik', 'Reine Web-App ohne fremde Bibliotheken. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
-    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Verlauf, Stimmung und Einstellungen bleiben auf diesem Gerät. Nur der Link zu YouTube lädt Daten bei Google, und nur wenn du ihn öffnest.']])];
+    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Nur der Link zu YouTube lädt Daten bei Google, und nur wenn du ihn öffnest.']])];
 }
 function ueberSeite() {
   return ['Über die App', 'CAVEfit ' + MARKE.version, karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Version ' + MARKE.version + '</small></span></div>'
