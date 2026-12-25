@@ -136,3 +136,12 @@ dialog.namen::backdrop { background:rgba(0,0,0,.45); }
 dialog.namen h2 { margin:0 0 .5rem; font-size:1.3rem; }
 dialog.namen label { display:block; margin:.8rem 0 .2rem; font-weight:600; }
 dialog.namen .eingabe { width:100%; }
+
+/* Heute dran: Dauer nur für heute, Übungsfenster; freie Zeit in den Einstellungen */
+.abzeile { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin:.7rem 0 .3rem; }
+.abzeile .ab { margin:0 .3rem; }
+.abzeile .eingabe { width:auto; margin:0; }
+input.eingabe.kurz { width:5rem; flex:none; margin:0; text-align:center; }
+dialog.info { max-height:88vh; overflow-y:auto; }
+dialog.info .figur { display:block; width:100%; height:auto; border-radius:10px; }
+dialog.info ul { padding-left:1.2rem; }

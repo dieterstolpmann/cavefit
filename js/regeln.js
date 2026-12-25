@@ -9,6 +9,11 @@ const STUFEN = ['leicht', 'normal', 'schwer'];
 const FAKTOR = [0.7, 1, 1.3];
 const PAUSEN = [5, 10, 15, 20];
 const DAUERN = [5, 10, 15, 20];
+const DAUER_MIN = 3, DAUER_MAX = 60;
+const DAUER_EINMAL = [5, 10, 15, 20, 25, 30, 45, 60];
+const dauerGueltig = m => Number.isInteger(m) && m >= DAUER_MIN && m <= DAUER_MAX;
+// Nur für heute geänderte Dauer (0 = keine Änderung)
+function einmalDauer() { const x = S().einmal; return x && x.datum === heuteISO() && dauerGueltig(x.minuten) ? x.minuten : 0; }
 
 const pad = n => String(n).padStart(2, '0');
 function heuteISO(d = new Date()) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -101,7 +106,7 @@ function planSchritte(tag) {
 function einheitSchritte(einheit) {
   const budget = einheit.minuten * 60 - (E().aufwaermen ? 120 : 0);
   const basis = ersetzen(einheit.liste.map(x => ({ id: x[0], wert: x[1], pause: x[2], runden: x[3] })));
-  const pool = basis.concat(basis, basis);
+  const pool = [].concat(...Array(10).fill(basis));
   let schritte = [], summe = 0;
   for (const x of pool) {
     const s = schritteVon(x), d = dauerVon(s);
@@ -110,6 +115,41 @@ function einheitSchritte(einheit) {
     summe += d;
   }
   return rahmen(schritte);
+}
+// Den Tagesplan an eine andere Dauer anpassen: beim Kürzen erst Durchgänge, dann Übungen weg; beim Verlängern siehe unten
+function planAnpassen(tag, minuten) {
+  const liste = ersetzen(S().plan[tag].liste).map(x => Object.assign({}, x));
+  const ziel = minuten * 60 - (E().aufwaermen ? dauerVon(rahmen([])) : 0);
+  const summe = () => dauerVon(liste.flatMap(schritteVon));
+  while (summe() > ziel) {
+    const groesste = liste.reduce((a, b) => (b.runden > a.runden ? b : a));
+    if (groesste.runden > 1) groesste.runden--;
+    else if (liste.length > 1) liste.pop();
+    else break;
+  }
+  // Verlängern: erst bis zu 4 Durchgänge, dann weitere passende Übungen, nur im Notfall noch mehr Durchgänge
+  const mehrRunden = max => {
+    let geaendert = true;
+    while (geaendert) {
+      geaendert = false;
+      for (const x of liste) {
+        if (x.runden >= max) continue;
+        x.runden++;
+        if (summe() > ziel) x.runden--; else geaendert = true;
+      }
+    }
+  };
+  mehrRunden(4);
+  const belegt = liste.map(x => x.id);
+  for (const k of [3, 1, 2, 0].flatMap(i => EINHEITEN[i].liste)) {
+    if (belegt.includes(k[0]) || blockiert(k[0])) continue;
+    const x = { id: k[0], wert: k[1], pause: k[2], runden: k[3] };
+    if (summe() + dauerVon(schritteVon(x)) > ziel) continue;
+    liste.push(x);
+    belegt.push(x.id);
+  }
+  mehrRunden(10);
+  return rahmen(liste.flatMap(schritteVon));
 }
 // Einzelne Übung von der Einzelansicht aus
 function einzelSchritte(id) {
@@ -122,8 +162,10 @@ function einzelSchritte(id) {
 function heuteAufbau() {
   const tag = heuteTagIndex(), p = S().plan[tag];
   if (p && p.art === 'video' && videoOk(p.video)) return { art: 'video', tag, link: p.video, titel: 'Dein Video für ' + WTAGE[tag], name: 'Video am ' + WTAGE[tag] };
-  if (p && p.art !== 'video' && p.liste.length) return { art: 'plan', tag, schritte: planSchritte(tag), titel: 'Dein Plan für ' + WTAGE[tag], name: 'Plan am ' + WTAGE[tag] };
-  const einheit = EINHEITEN.find(e => e.minuten === E().dauer) || EINHEITEN[1];
+  if (p && p.art !== 'video' && p.liste.length) return { art: 'plan', tag, schritte: einmalDauer() ? planAnpassen(tag, einmalDauer()) : planSchritte(tag), titel: 'Dein Plan für ' + WTAGE[tag], name: 'Plan am ' + WTAGE[tag] };
+  const minuten = einmalDauer() || E().dauer;
+  // freie Minutenzahl: das nächstgrößere Programm liefert die Übungen, gefüllt wird genau bis zur Dauer
+  const einheit = Object.assign({}, EINHEITEN.find(e => e.minuten >= minuten) || EINHEITEN[EINHEITEN.length - 1], { minuten });
   return { art: 'einheit', tag, einheit, schritte: einheitSchritte(einheit), titel: 'Standard: ' + einheit.name, name: einheit.name };
 }
 function videoOk(url) { return /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(url || ''); }

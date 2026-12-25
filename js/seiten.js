@@ -56,9 +56,39 @@ function vorschauZeilen(schritte) {
     for (let j = idx + 1; j < schritte.length && schritte[j].typ !== 'bereit'; j++) if (schritte[j].typ === 'uebung') ues.push(schritte[j]);
     const e = ues[0] || {};
     const menge = (e.n > 1 ? e.n + ' × ' : '') + e.wert + (e.art === 'zaehlen' ? ' Wdh.' : ' s');
-    return '<div class="zeile">' + sym('uebungen') + '<span class="m"><b>' + sauber(ueber(b.id).name) + '</b><small>'
-      + (b.statt ? 'statt ' + sauber(ueber(b.statt) ? ueber(b.statt).name : '') + ', passt zu deinem Befinden · ' : '') + menge + '</small></span></div>';
+    const u = ueber(b.id);
+    const bild = u.eigen ? '<span class="klein eigen-kachel">' + sym('stern', 20) + '</span>' : figurBild(u, 'klein');
+    return '<button type="button" class="zeile" data-a="info" data-arg="' + sauber(u.id) + '" aria-haspopup="dialog">' + bild + '<span class="m"><b>' + sauber(u.name) + '</b><small>'
+      + (b.statt ? 'statt ' + sauber(ueber(b.statt) ? ueber(b.statt).name : '') + ', passt zu deinem Befinden · ' : '') + menge + '</small></span>' + sym('pfeil', 18) + '</button>';
   }).join('');
+}
+
+// Dauer nur für heute ändern, neben der Überschrift „Heute dran“
+function dauerKopf() {
+  const jetzt = einmalDauer();
+  return '<div class="abzeile">' + ab('Heute dran') + '<select id="heuteDauer" class="eingabe" aria-label="Dauer nur für heute">'
+    + '<option value="0">Wie eingestellt</option>'
+    + DAUER_EINMAL.map(m => '<option value="' + m + '"' + (m === jetzt ? ' selected' : '') + '>Heute ' + m + ' Min</option>').join('') + '</select></div>';
+}
+
+// Kleines Fenster mit den Angaben zu einer Übung
+function uebungFenster(id) {
+  const u = ueber(id);
+  if (!u) return;
+  const d = document.createElement('dialog');
+  d.className = 'namen info';
+  d.setAttribute('aria-labelledby', 'info-titel');
+  d.innerHTML = '<h2 id="info-titel">' + sauber(u.name) + '</h2>' + (u.eigen ? '' : figurBild(u, 'muster figur'))
+    + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
+    + (u.achten.length ? '<p><b>Darauf achten</b></p><ul>' + u.achten.map(x => '<li>' + sauber(x) + '</li>').join('') + '</ul>' : '')
+    + (u.stufen ? '<p><small>' + ['Leicht', 'Normal', 'Schwer'].map((w, i) => w + ': ' + u.stufen[i]).join(' · ') + '</small></p>' : '')
+    + '<button type="button" class="gross">Schließen</button>';
+  d.querySelector('button').addEventListener('click', () => d.close());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+  d.scrollTop = 0;
 }
 
 // ---------- Heute ----------
@@ -71,10 +101,10 @@ function heuteSeite() {
   const hero = karte('<div class="heute"><img src="img/icon-512.png" alt="">'
     + (nameVon() ? '<p class="gruss">Hallo, ' + sauber(nameVon()) + '!</p>' : '')
     + '<h2>' + sauber(h.titel) + '</h2>'
-    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.') + '</p>'
+    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() ? ' Nur heute geändert.' : '')) + '</p>'
     + start
     + '<button type="button" class="neben" data-a="gehe" data-seite="uebungen">Andere Einheit wählen</button></div>');
-  const vorschau = h.art === 'video' ? '' : ab('Heute dran') + karte(vorschauZeilen(h.schritte));
+  const vorschau = h.art === 'video' ? '' : dauerKopf() + karte(vorschauZeilen(h.schritte));
   const belegt = minutenJeTag(), tage = wocheTage(0);
   const trainiert = tageMitEinheit(0, belegt).length;
   const woche = karte('<div class="woche">' + tage.map((d, i) => '<span class="tag"><span class="punkt'
@@ -262,6 +292,7 @@ function menueSeite() {
       + '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>')
     + ab('Einstellungen') + karte(figuren
       + auswahl('Dauer der Einheit', 'So lang ist „Heute“', 'set', 'dauer', DAUERN.map(m => [m, m + ' Min']))
+      + '<label class="zeile"><span class="m"><b>Eigene Zeit</b><small>' + DAUER_MIN + ' bis ' + DAUER_MAX + ' Minuten</small></span><input id="dauerFrei" class="eingabe kurz" type="number" inputmode="numeric" min="' + DAUER_MIN + '" max="' + DAUER_MAX + '" value="' + e.dauer + '"></label>'
       + auswahl('Wochenziel', 'So oft möchtest du pro Woche üben', 'set', 'ziel', [[3, '3'], [4, '4']])
       + tage
       + auswahl('Pause zwischen Übungen', 'Zeit zum Umstellen', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
@@ -298,7 +329,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.3.0</b></p><ul><li>Die Zurück-Geste führt eine Seite zurück, statt die App zu schließen.</li><li>Updates laden nur noch neue Bilder.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.4.0</b></p><ul><li>„Heute dran“ mit Vorschaubildern; antippen zeigt die Erklärung.</li><li>Dauer frei einstellbar, auch nur für heute.</li></ul>'
+    + '<p><b>Version 0.3.0</b></p><ul><li>Die Zurück-Geste führt eine Seite zurück, statt die App zu schließen.</li><li>Updates laden nur noch neue Bilder.</li></ul>'
     + '<p><b>Version 0.2.0</b></p><ul>'
     + '<li>Beim ersten Start fragt die App nach deinem Namen und spricht dich damit an passenden Stellen an. Überspringen ist möglich; Ändern und Löschen geht im Menü.</li>'
     + '<li>Fortschritt: Statistik zurücksetzen, mit Sicherheitsabfrage. Der alte Stand bleibt auf dem Gerät und lässt sich wiederherstellen.</li>'

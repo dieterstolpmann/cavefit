@@ -87,6 +87,7 @@ document.addEventListener('click', e => {
   switch (d.a) {
     case 'gehe': return gehe(d.seite, d.arg);
     case 'zurueck': return zurueck();
+    case 'info': return uebungFenster(d.arg);
     case 'frage': return gehe('hilfe');
     case 'los': return losStarten(d.quelle, d.arg);
     case 'einzel': return einzelStarten(d.arg);
@@ -114,7 +115,7 @@ document.addEventListener('click', e => {
     case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: 'plank', wert: 30, pause: 30, runden: 2 }); break; }
     case 'plan-weg': planEintrag(planTag).liste.splice(Number(d.i), 1); break;
     case 'st': plan_stellen(Number(d.i), d.feld, Number(d.d)); break;
-    case 'set': E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
+    case 'set': if (d.feld === 'dauer') delete S().einmal; E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
     case 'trainingstag': {
       const i = Number(d.wert), l = E().trainingstage;
       E().trainingstage = l.includes(i) ? l.filter(x => x !== i) : [...l, i].sort();
@@ -146,6 +147,15 @@ document.addEventListener('change', e => {
     store.sichern(); return zeichne();
   }
   if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
+  if (t.id === 'heuteDauer') {
+    S().einmal = { datum: heuteISO(), minuten: Number(t.value) };
+    store.sichern(); return zeichne();
+  }
+  if (t.id === 'dauerFrei') {
+    const m = Math.round(Number(t.value));
+    if (t.value !== '' && isFinite(m)) { E().dauer = begrenzt(m, DAUER_MIN, DAUER_MAX); delete S().einmal; store.sichern(); }
+    return zeichne();
+  }
   if (t.id === 'datei') return dateiLaden(t.files && t.files[0]);
 });
 
@@ -262,7 +272,7 @@ function datenPruefen(text) {
   // Fehlen Name oder Archiv (ältere Sicherung), bleibt, was auf diesem Gerät steht
   einst.name = typeof e.name === 'string' ? saubererName(e.name) : S().einstellungen.name;
   einst.nameGefragt = typeof e.nameGefragt === 'boolean' ? e.nameGefragt : S().einstellungen.nameGefragt;
-  if (DAUERN.includes(e.dauer)) einst.dauer = e.dauer;
+  if (dauerGueltig(e.dauer)) einst.dauer = e.dauer;
   if ([3, 4].includes(e.ziel)) einst.ziel = e.ziel;
   if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;

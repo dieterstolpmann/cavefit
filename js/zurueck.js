@@ -1,7 +1,5 @@
 // Zurück-Geste und Zurück-Taste: erst eine Ebene in der App zurück, die App schließt sich nur von „Heute“ aus.
 // Für jede Ebene liegt ein Eintrag im Browser-Verlauf; angelegt wird er beim Antippen (sonst übergeht Chrome ihn).
-let ueberspringt = false;
-
 function zurueckTiefe() {
   const unter = !HAUPT.includes(ort.seite);
   const haupt = unter ? (stapel[0] || { seite: 'heute' }).seite : ort.seite;
@@ -27,12 +25,11 @@ function einenSchrittZurueck() {
 window.addEventListener('popstate', () => {
   if (!zurueckTiefe()) {
     // Übrig gebliebene Einträge überspringen, damit ein Wisch auf „Heute“ die App wirklich verlässt
-    if (verlaufStand() > 0 || ueberspringt) { ueberspringt = true; history.back(); }
+    history.back();
     return;
   }
-  ueberspringt = false;
   einenSchrittZurueck();
   zurueckMerken();
 });
 // Nach den übrigen Klick-Behandlungen (diese Datei wird nach app.js geladen)
-document.addEventListener('click', () => { ueberspringt = false; zurueckMerken(); });
+document.addEventListener('click', () => zurueckMerken());
