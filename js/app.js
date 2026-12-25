@@ -143,7 +143,7 @@ document.addEventListener('click', e => {
     case 'dehnnach': dehnNach = d.wert; return zeichne();
     case 'plantag': planTag = Number(d.wert); return zeichne();
     case 'planart': planEintrag(planTag).art = d.wert; break;
-    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: ignoriert('plank') ? UEBUNGEN.find(u => !ignoriert(u.id)).id : 'plank', wert: 30, pause: 30, runden: 2 }); break; }
+    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: ignoriert('plank') ? UEBUNGEN.find(u => !ignoriert(u.id)).id : 'plank', wert: 30, pause: E().satzpause, runden: 2 }); break; }
     case 'plan-weg': planEintrag(planTag).liste.splice(Number(d.i), 1); break;
     case 'st': plan_stellen(Number(d.i), d.feld, Number(d.d)); break;
     case 'set': if (d.feld === 'dauer') delete S().einmal; E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
@@ -330,6 +330,8 @@ function datenPruefen(text) {
   if (dauerGueltig(e.dauer)) einst.dauer = e.dauer;
   if ([3, 4].includes(e.ziel)) einst.ziel = e.ziel;
   if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
+  if (PAUSEN.includes(e.satzpause)) einst.satzpause = e.satzpause;
+  if ([0, ...PAUSEN].includes(e.erholung)) einst.erholung = e.erholung;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
   ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });

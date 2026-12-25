@@ -71,15 +71,19 @@ const schritteZahl = id => anp(id).n ?? ((S().stufen[id] ?? 1) - 1) * 2;
 function gestuft(u, wert, n) {
   if (!n) return wert;
   if (u.art === 'zaehlen') return Math.max(1, wert + n * Math.max(1, Math.round(wert * .15)));
-  const schritt = u.art === 'intervall' ? 30 : u.art === 'atem' ? 10 : Math.max(5, Math.round(wert * .15 / 5) * 5);
-  return Math.max(u.art === 'intervall' ? 30 : 10, wert + n * schritt);
+  const schritt = u.art === 'atem' ? 10 : Math.max(5, Math.round(wert * .15 / 5) * 5);
+  return Math.max(10, wert + n * schritt);
 }
 // Was für eine Übung tatsächlich gilt. Festes (Aufwärmen, Ausklingen) passt sich nicht von selbst an.
 function werteVon(u, x) {
   const a = anp(u.id), n = x.fest ? 0 : schritteZahl(u.id);
   // deutlich schwieriger: ein Satz mehr, deutlich einfacher: ein Satz weniger
-  const saetze = a.saetze ?? Math.max(1, x.runden + (n >= 4 ? 1 : n <= -3 ? -1 : 0));
-  return { saetze, vor: a.vor ?? E().pause, wert: a.wert ?? gestuft(u, x.wert, n), pause: a.pause ?? x.pause, ende: a.ende ?? 0 };
+  // Intervallübungen: Die Vorgabe nennt die Gesamtzeit, daraus werden Sätze zu 20 Sekunden
+  const intervall = u.art === 'intervall';
+  const grundSaetze = intervall ? x.runden * Math.ceil(x.wert / 30) : x.runden;
+  const saetze = a.saetze ?? Math.max(1, grundSaetze + (n >= 4 ? 1 : n <= -3 ? -1 : 0));
+  // Pause und Erholung: eigener Wert der Übung, sonst der aus dem Wochenplan, sonst die Voreinstellung
+  return { saetze, vor: a.vor ?? E().pause, wert: a.wert ?? gestuft(u, intervall ? 20 : x.wert, n), pause: a.pause ?? x.pause ?? E().satzpause, ende: a.ende ?? E().erholung };
 }
 // Ein Schritt schwieriger (1) oder einfacher (−1)
 function schwieriger(id, d) {
@@ -164,18 +168,18 @@ function einheitSchritte(einheit, mischen) {
     liste.splice(stelle < 0 ? liste.length : stelle, 0, x);
     belegt.push(x.id);
   };
-  for (const [id, wert, pause, runden] of plaetze) {
+  for (const [id, wert, , runden] of plaetze) {
     const vorlage = ueber(id);
     let u = mischen ? UEBUNGEN.filter(k => sorte(k) === sorte(vorlage) && frei(k)).sort(nachRang)[0] : (frei(vorlage) ? vorlage : null);
     if (!u) { const e = ersatz(id, belegt); u = frei(e) ? e : null; }
     if (!u) continue;
-    dazu({ id: u.id, wert: u.art === vorlage.art ? wert : vorgabe(u), pause, runden, statt: !mischen && u.id !== id && !ignoriert(id) ? id : '' });
+    dazu({ id: u.id, wert: u.art === vorlage.art ? wert : vorgabe(u), runden, statt: !mischen && u.id !== id && !ignoriert(id) ? id : '' });
   }
   // Noch Zeit: weitere Übungen, zuerst von den Arten dieses Programms, danach mehr Durchgänge
   const sorten = plaetze.map(x => sorte(ueber(x[0])));
   const weitere = UEBUNGEN.filter(u => u.id !== 'treppe').sort(nachRang)
     .sort((a, b) => sorten.includes(sorte(b)) - sorten.includes(sorte(a)));
-  for (const u of weitere) if (frei(u)) dazu({ id: u.id, wert: vorgabe(u), pause: u.g < 4 ? 20 : 10, runden: u.g < 4 ? 2 : 1 }, true);
+  for (const u of weitere) if (frei(u)) dazu({ id: u.id, wert: vorgabe(u), runden: u.g < 4 ? 2 : 1 }, true);
   mehrRunden(liste, ziel, 6);
   return rahmen(liste.flatMap(schritteVon));
 }
@@ -218,7 +222,7 @@ function planAnpassen(tag, minuten) {
   const belegt = liste.map(x => x.id);
   for (const k of [3, 1, 2, 0].flatMap(i => EINHEITEN[i].liste)) {
     if (belegt.includes(k[0]) || blockiert(k[0])) continue;
-    const x = { id: k[0], wert: k[1], pause: k[2], runden: k[3] };
+    const x = { id: k[0], wert: k[1], runden: k[3] };
     if (summe() + dauerVon(schritteVon(x)) > ziel) continue;
     liste.push(x);
     belegt.push(x.id);
@@ -226,7 +230,7 @@ function planAnpassen(tag, minuten) {
   mehrRunden(10);
   return rahmen(liste.flatMap(schritteVon));
 }
-const grundwerte = u => ({ id: u.id, wert: vorgabe(u), pause: 10, runden: u.seiten || u.g === 5 ? 2 : 1 });
+const grundwerte = u => ({ id: u.id, wert: vorgabe(u), runden: u.seiten || u.g === 5 ? 2 : 1 });
 // Einzelne Übung von der Einzelansicht aus
 function einzelSchritte(id) {
   const x = ersetzen([grundwerte(ueber(id))])[0];

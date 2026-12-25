@@ -188,7 +188,7 @@ function heuteSeite() {
   const start = h.art === 'video'
     ? '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer">Video öffnen</a>'
     : '<button type="button" class="gross" data-a="los" data-quelle="heute">Los geht’s</button>';
-  const hero = karte('<div class="heute"><img src="img/icon-512.png" alt="">'
+  const hero = karte('<div class="heute">'
     + (nameVon() ? '<p class="gruss">Hallo, ' + sauber(nameVon()) + '!</p>' : '')
     + '<h2>' + sauber(h.titel) + '</h2>'
     + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() && h.art !== 'folge' ? ' Nur heute geändert.' : '')) + '</p>'
@@ -396,7 +396,9 @@ function menueSeite() {
       + '<label class="zeile"><span class="m"><b>Eigene Zeit</b><small>' + DAUER_MIN + ' bis ' + DAUER_MAX + ' Minuten</small></span><input id="dauerFrei" class="eingabe kurz" type="number" inputmode="numeric" min="' + DAUER_MIN + '" max="' + DAUER_MAX + '" value="' + e.dauer + '"></label>'
       + auswahl('Wochenziel', 'So oft möchtest du pro Woche üben', 'set', 'ziel', [[3, '3'], [4, '4']])
       + tage
-      + auswahl('Pause zwischen Übungen', 'Zeit zum Umstellen', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
+      + auswahl('Vorbereitung', 'Vor jeder Übung', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
+      + auswahl('Pause', 'Zwischen den Sätzen, wenn die Übung nichts Eigenes hat', 'set', 'satzpause', PAUSEN.map(s => [s, s + ' s']))
+      + auswahl('Erholung', 'Nach jeder Übung, wenn sie nichts Eigenes hat', 'set', 'erholung', [0, ...PAUSEN].map(s => [s, s + ' s']))
       + auswahl('Wiederholungen zählen', 'Wie bei Kniebeugen und Ähnlichem', 'set', 'zaehlweise', [['tippen', 'Tippen'], ['takt', 'Takt']])
       + schalter('aufwaermen', 'Aufwärmen und Ausklingen', 'In jeder Einheit, zählt zur Übungszeit')
       + schalter('ton', 'Töne', 'Alle Signale ein oder aus')
@@ -434,7 +436,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.10.0</b></p><ul><li>Balken über der Abfolge; das Zahnrad steht jetzt daneben, das Plus links im Bild.</li><li>Weglassen fragt nach (nur heute oder dauerhaft) und lässt sich 5 Sekunden lang zurücknehmen.</li><li>Die Dauerwahl zeigt „Default“ mit Minuten.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
+    + '<p><b>Version 0.10.0</b></p><ul><li>Balken über der Abfolge; das Zahnrad steht jetzt daneben, das Plus links im Bild.</li><li>Weglassen fragt nach (nur heute oder dauerhaft) und lässt sich 5 Sekunden lang zurücknehmen.</li><li>Die Dauerwahl zeigt „Default“ mit Minuten.</li></ul>'
     + '<p><b>Version 0.9.0</b></p><ul><li>Eigene Sequenzen: Übungen zusammenstellen, durch Ziehen sortieren und oben auf „Heute“ statt des Standards wählen.</li><li>Auf dem Übungsbild: Zahnrad (eigene Werte, ignorieren), Plus (zur Sequenz) und Dreieck (einzeln starten).</li></ul>'
     + '<p><b>Version 0.8.0</b></p><ul><li>Jede Übung zeigt ihre Abfolge; mit „Einfacher“ und „Schwieriger“ passt sie sich an.</li><li>Über das Zahnrad legst du Sätze, Zeiten, Wiederholungen, Pausen und Erholung selbst fest.</li></ul>'
     + '<p><b>Version 0.7.0</b></p><ul><li>„Heute“ stellt jeden Tag eine andere Auswahl zusammen und berücksichtigt, was du an den Vortagen gemacht hast.</li><li>Keine Übung kommt mehr zweimal in einer Einheit vor.</li><li>Angehalten ist blau.</li></ul>'

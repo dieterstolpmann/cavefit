@@ -202,3 +202,26 @@ input.eingabe.kurz { width:5rem; flex:none; margin:0; text-align:center; }
 dialog.info { max-height:88vh; overflow-y:auto; }
 dialog.info .figur { display:block; width:100%; height:auto; border-radius:10px; }
 dialog.info ul { padding-left:1.2rem; }
+
+/* Etwas kompakter */
+.ab { margin:.75rem .3rem .3rem; }
+.karte { margin-bottom:.5rem; }
+.zeile { padding:.55rem 0; }
+.breit { padding:.55rem 0; }
+.text { padding:.55rem 0; }
+.abzeile { margin:.45rem 0 .25rem; }
+.abzeile .ab { margin:0 .3rem; }
+.heute { padding:.7rem 0 .8rem; }
+.heute h2 { margin:0 0 .1rem; }
+.heute p { margin:0 0 .55rem; }
+.heute .gross { min-height:46px; line-height:46px; }
+.heute .neben { min-height:38px; line-height:38px; margin-top:.4rem; }
+.chips { margin:.55rem 0 .4rem; }
+
+/* Logo dezent im Hintergrund: weiche Ränder, stört das Lesen nicht */
+body::before { content:""; position:fixed; left:50%; top:52%; width:min(120vw,560px); aspect-ratio:1; transform:translate(-50%,-50%);
+  background:url(../img/icon-512.png) center/contain no-repeat; opacity:.09; pointer-events:none; z-index:0;
+  -webkit-mask-image:radial-gradient(closest-side, #000 55%, transparent 98%); mask-image:radial-gradient(closest-side, #000 55%, transparent 98%); }
+[data-thema="dunkel"] body::before { opacity:.07; }
+#inhalt { position:relative; z-index:1; }
+.karte { background:color-mix(in srgb, var(--flaeche) 82%, transparent); }

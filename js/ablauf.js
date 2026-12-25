@@ -187,10 +187,6 @@ function tick() {
     return;
   }
   lauf.s++;
-  if (st.typ === 'uebung' && st.art === 'intervall' && lauf.s < st.dur) {
-    if (lauf.s % 30 === 20) klang('pause');
-    if (lauf.s % 30 === 0) klang('los');
-  }
   if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) klang('los');
   if (lauf.s >= st.dur) return naechste(true);
   stand();
@@ -209,10 +205,6 @@ function anzeige() {
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
     return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
   }
-  if (st.art === 'intervall') {
-    const x = lauf.s % 30, an = x < 20;
-    return { zahl: an ? 20 - x : 30 - x, teil: an ? (x + 1) / 20 : (x - 19) / 10, hinweis: an ? 'Bewegen' : 'Erholen' };
-  }
   if (st.art === 'atem') {
     const x = lauf.s % 10, ein = x < 4;
     return { zahl: ein ? 4 - x : 10 - x, teil: ein ? (x + 1) / 4 : (x - 3) / 6, hinweis: ein ? 'Einatmen' : 'Ausatmen' };
@@ -226,19 +218,11 @@ function phaseJetzt() {
   const st = lauf.schritte[lauf.i];
   if (lauf.halt || lauf.finger) return 'halt';
   if (st.typ === 'bereit') return 'bereit';
-  return st.typ === 'pause' || (st.art === 'intervall' && lauf.s % 30 >= 20) ? 'ruhe' : 'aktiv';
+  return st.typ === 'pause' ? 'ruhe' : 'aktiv';
 }
-// Ein Schritt als Stücke [Sekunden, Phase]: Intervalle in Bewegen und Erholen, Seitenwechsel in zwei Hälften
+// Ein Schritt als Stücke [Sekunden, Phase]: Seitenwechsel in zwei Hälften
 function stueckeVon(st) {
   if (st.typ !== 'uebung') return [[st.dur, st.typ === 'pause' ? 'ruhe' : 'bereit']];
-  if (st.art === 'intervall') {
-    const stuecke = [];
-    for (let t = 0; t < st.dur; t += 30) {
-      stuecke.push([Math.min(20, st.dur - t), 'aktiv']);
-      if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), 'ruhe']);
-    }
-    return stuecke;
-  }
   return st.seiten ? [[st.dur / 2, 'aktiv'], [st.dur / 2, 'aktiv']] : [[st.dur, 'aktiv']];
 }
 // Derselbe Balken als Überblick (alle Farben voll), für die Seite einer Übung
@@ -274,7 +258,6 @@ function satzText() {
   const von = (x, y) => (laeuft ? x + ' von ' + y : y);
   let menge;
   if (st.art === 'zaehlen') menge = von(lauf.zahl, st.wert) + ' Wiederholungen';
-  else if (st.art === 'intervall') { const y = Math.ceil(st.dur / 30); menge = laeuft ? 'Intervall ' + von(Math.min(y, Math.floor(lauf.s / 30) + 1), y) : y + (y === 1 ? ' Intervall' : ' Intervalle'); }
   else if (st.art === 'atem') { const y = Math.ceil(st.dur / 10); menge = laeuft ? 'Atemzug ' + von(Math.min(y, Math.floor(lauf.s / 10) + 1), y) : y + ' Atemzüge'; }
   else menge = von(lauf.s, st.wert) + ' Sekunden';
   return (st.n > 1 ? 'Satz ' + st.nr + ' von ' + st.n + ' · ' : '') + menge;
