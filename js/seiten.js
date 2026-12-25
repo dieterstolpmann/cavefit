@@ -1,0 +1,302 @@
+// Die Seiten: jede Funktion liefert [Titel, Unterzeile, HTML]. Die Ereignisse hängen in app.js (data-a).
+const EIGENE_SYM = {
+  heute: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  uebungen: '<circle cx="12" cy="4.5" r="2"/><path d="M5 7l5 3v5l-3 6M19 7l-5 3v5l3 6M10 10h4"/>',
+  verlauf: '<path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 15l2 2 4-4"/>',
+  menue: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  kalender: '<path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4"/>',
+  herz: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  dehnen: '<path d="M12 3v6M8 21l4-8 4 8M5 12l7-3 7 3"/>',
+  zu: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  kreis: '<circle cx="12" cy="12" r="9"/>'
+};
+function svgZeichen(pfad, g) {
+  const n = g || 22;
+  return '<svg viewBox="0 0 24 24" width="' + n + '" height="' + n + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + pfad + '</svg>';
+}
+function sym(name, g) { return EIGENE_SYM[name] ? svgZeichen(EIGENE_SYM[name], g) : Geruest.symbol(name, g); }
+
+const sauber = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const karte = x => '<div class="karte">' + x + '</div>';
+const ab = x => '<h3 class="ab">' + x + '</h3>';
+const text = x => '<div class="text">' + x + '</div>';
+const fuss = x => '<p class="fuss">' + x + '</p>';
+// Zeile, die zu einer Seite führt
+const zeile = (seite, icon, titel, unter, arg) => '<button type="button" class="zeile" data-a="gehe" data-seite="' + seite + '"'
+  + (arg !== undefined ? ' data-arg="' + sauber(arg) + '"' : '') + '>' + sym(icon) + '<span class="m"><b>' + titel + '</b>'
+  + (unter ? '<small>' + unter + '</small>' : '') + '</span>' + sym('pfeil', 18) + '</button>';
+// Auswahl mit Knöpfen; aktuell = Wert, der gerade gilt
+const knopfReihe = (aktion, feld, werte, aktuell) => '<div class="wahl" role="group">' + werte.map(([w, l]) =>
+  '<button type="button" data-a="' + aktion + '"' + (feld ? ' data-feld="' + feld + '"' : '') + ' data-wert="' + w + '" aria-pressed="' + (String(aktuell) === String(w)) + '"'
+  + (String(aktuell) === String(w) ? ' class="an"' : '') + '>' + l + '</button>').join('') + '</div>';
+const auswahl = (titel, unter, aktion, feld, werte) => '<div class="breit"><div class="k"><span class="m"><b>' + titel + '</b>'
+  + (unter ? '<small>' + unter + '</small>' : '') + '</span></div>' + knopfReihe(aktion, feld, werte, E()[feld]) + '</div>';
+const schalter = (feld, titel, unter) => '<label class="zeile"><span class="m"><b>' + titel + '</b><small>' + unter + '</small></span>'
+  + '<input type="checkbox" class="schalter" data-key="' + feld + '"' + (E()[feld] ? ' checked' : '') + '></label>';
+const texte = liste => liste.map(([titel, inhalt]) => ab(titel) + karte(text('<p>' + inhalt + '</p>'))).join('');
+
+// Bild einer Übung, mit Ersatz: Figur 2 nimmt Figur 1, fehlt auch das, steht „Bild folgt“ (siehe app.js)
+function figurBild(u, klasse) {
+  const f = E().figur;
+  return '<img class="' + (klasse || 'muster') + '" loading="lazy" src="img/uebungen/' + u.id + '-' + f + '.jpg" data-bild="' + u.id + '" data-figur="' + f
+    + '" alt="' + sauber(u.name + ', ' + FIGUREN[f]) + '">';
+}
+function uebungZeile(u, unter) {
+  const bild = u.eigen ? '<span class="klein eigen-kachel">' + sym('stern', 20) + '</span>' : figurBild(u, 'klein');
+  return '<button type="button" class="zeile" data-a="gehe" data-seite="detail" data-arg="' + sauber(u.id) + '">' + bild
+    + '<span class="m"><b>' + sauber(u.name) + '</b><small>' + sauber(unter !== undefined ? unter : u.artText) + '</small></span>' + sym('pfeil', 18) + '</button>';
+}
+
+// Was heute ansteht, als Zeilen für die Vorschau
+function vorschauZeilen(schritte) {
+  return schritte.map((b, idx) => {
+    if (b.typ !== 'bereit') return '';
+    const ues = [];
+    for (let j = idx + 1; j < schritte.length && schritte[j].typ !== 'bereit'; j++) if (schritte[j].typ === 'uebung') ues.push(schritte[j]);
+    const e = ues[0] || {};
+    const menge = (e.n > 1 ? e.n + ' × ' : '') + e.wert + (e.art === 'zaehlen' ? ' Wdh.' : ' s');
+    return '<div class="zeile">' + sym('uebungen') + '<span class="m"><b>' + sauber(ueber(b.id).name) + '</b><small>'
+      + (b.statt ? 'statt ' + sauber(ueber(b.statt) ? ueber(b.statt).name : '') + ', passt zu deinem Befinden · ' : '') + menge + '</small></span></div>';
+  }).join('');
+}
+
+// ---------- Heute ----------
+function heuteSeite() {
+  const h = heuteAufbau(), tag = heuteTagIndex();
+  const minuten = Math.max(1, Math.round(dauerVon(h.schritte || []) / 60));
+  const start = h.art === 'video'
+    ? '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer">Video öffnen</a>'
+    : '<button type="button" class="gross" data-a="los" data-quelle="heute">Los geht’s</button>';
+  const hero = karte('<div class="heute"><img src="img/icon-512.png" alt="">'
+    + '<h2>' + sauber(h.titel) + '</h2>'
+    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.') + '</p>'
+    + start
+    + '<button type="button" class="neben" data-a="gehe" data-seite="uebungen">Andere Einheit wählen</button></div>');
+  const vorschau = h.art === 'video' ? '' : ab('Heute dran') + karte(vorschauZeilen(h.schritte));
+  const belegt = minutenJeTag(), tage = wocheTage(0);
+  const trainiert = tageMitEinheit(0, belegt).length;
+  const woche = karte('<div class="woche">' + tage.map((d, i) => '<span class="tag"><span class="punkt'
+    + (belegt[d] > 0 ? ' ja' : '') + (d === heuteISO() ? ' jetzt' : '') + (E().trainingstage.includes(i) && !(belegt[d] > 0) ? ' trainingstag' : '')
+    + '">' + (belegt[d] > 0 ? '✓' : '') + '</span>' + WKURZ[i] + '</span>').join('') + '</div>'
+    + text('<p>Geschafft: ' + trainiert + ' von ' + E().ziel + ' Tagen. Gestrichelt sind deine Trainingstage.</p><p><small>Jeder Tag zählt. Ein ausgelassener Tag ist kein Problem.</small></p>'));
+  const w = befindenHeute(), info = Object.entries(w).filter(x => x[1]).map(([z, v]) => ZONEN[z] + (v === 'weh' ? ' tut weh' : ': Muskelkater'));
+  return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
+    hero + vorschau
+    + ab('Befinden') + karte(zeile('befinden', 'herz', 'Wie geht’s dir heute?', info.length ? info.join(' · ') : 'Muskelkater oder Schmerzen angeben'))
+    + ab('Diese Woche') + woche
+    + ab('Mehr') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
+}
+
+// ---------- Übungen ----------
+function uebungenSeite() {
+  return ['Übungen', 'Nachschlagen, Programme, eigene',
+    ab('Nachschlagen') + karte(zeile('alle', 'uebungen', 'Alle Übungen', 'Mit Erklärung und worauf du achten musst') + zeile('eigen', 'plus', 'Eigene Übung anlegen', 'Name, Art und Notiz'))
+    + ab('Programme mit fester Dauer') + karte(EINHEITEN.map((e, i) => zeile('einheit', 'stern', e.name, e.minuten + ' Minuten · ' + e.text, i)).join(''))
+    + ab('Dein Plan') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('befinden', 'herz', 'Wie geht’s dir heute?', 'Muskelkater oder Schmerzen angeben') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
+}
+function alleSeite() {
+  const gruppen = GRUPPEN.map((g, i) => ab(g) + karte(UEBUNGEN.filter(u => u.g === i).map(u => uebungZeile(u)).join(''))).join('');
+  const eigene = S().eigene.length ? ab('Eigene Übungen') + karte(S().eigene.map(e => uebungZeile(ueber(e.id))).join('')) : '';
+  return ['Alle Übungen', 'Antippen für Erklärung', gruppen + eigene];
+}
+function detailSeite(id) {
+  const u = ueber(id);
+  if (!u) return ['Übung', '', karte(text('<p>Diese Übung gibt es nicht mehr.</p>'))];
+  const meiden = u.meiden.map(m => BESCHWERDEN[m]).join(', ');
+  const heuteLieber = blockiert(id);
+  const kopf = karte(text((u.eigen ? '' : figurBild(u, 'muster figur')) + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
+    + (heuteLieber ? '<p><b>Heute lieber auslassen.</b> Passt nicht zu deinem Befinden oder zu deinen Einstellungen. Bei „Einzeln starten“ wird eine passende Übung gezeigt.</p>' : '')));
+  const achten = u.achten.length ? ab('Darauf achten') + karte(text('<ul class="text">' + u.achten.map(x => '<li>' + sauber(x) + '</li>').join('') + '</ul>')) : '';
+  const stufen = u.stufen ? ab('Drei Stufen') + karte(text(['Leicht', 'Normal', 'Schwer'].map((w, i) => '<p><b>' + w + ':</b> ' + u.stufen[i] + '</p>').join(''))) : '';
+  const angaben = karte(text('<p><b>Art:</b> ' + sauber(u.artText) + '</p>'
+    + (meiden ? '<p><b>Vorsicht bei Beschwerden:</b> ' + meiden + '</p>' : '')
+    + (u.nach ? '<p><b>Gut nach:</b> ' + u.nach.map(n => NACH[n]).join(', ') + '</p>' : '')));
+  const knoepfe = '<button type="button" class="gross" data-a="einzel" data-arg="' + sauber(id) + '">Einzeln starten</button>'
+    + (u.eigen ? '<button type="button" class="neben" data-a="eigen-weg" data-arg="' + sauber(id) + '">Eigene Übung löschen</button>' : '');
+  return [u.name, u.eigen ? 'Eigene Übung' : GRUPPEN[u.g], kopf + achten + stufen + angaben + '<div class="knoepfe">' + knoepfe + '</div>'];
+}
+function einheitSeite(i) {
+  const e = EINHEITEN[i];
+  if (!e) return ['Programm', '', karte(text('<p>Dieses Programm gibt es nicht.</p>'))];
+  const liste = e.liste.map(x => uebungZeile(ueber(x[0]), (x[3] > 1 ? x[3] + ' × ' : '') + x[1] + (ueber(x[0]).art === 'zaehlen' ? ' Wdh.' : ' s'))).join('');
+  return [e.name, e.minuten + ' Minuten', karte(text('<p>' + e.text + '</p><p><small>Die App füllt die Zeit: Passt eine Übung nicht mehr hinein, kommt sie nicht dran.</small></p>'))
+    + ab('Übungen in diesem Programm') + karte(liste)
+    + '<div class="knoepfe"><button type="button" class="gross" data-a="los" data-quelle="einheit" data-arg="' + i + '">Los geht’s</button></div>'];
+}
+function eigenSeite() {
+  const form = karte('<form id="eigenForm" class="text">'
+    + '<p><label>Name der Übung<input class="eingabe" name="name" required maxlength="60"></label></p>'
+    + '<p><label>Art<select class="eingabe" name="art"><option value="zeit">Zeit</option><option value="halten">Halten</option><option value="zaehlen">Zähler</option></select></label></p>'
+    + '<p><label>Worauf achten (freiwillig)<input class="eingabe" name="notiz" maxlength="200"></label></p>'
+    + '<button type="submit" class="gross">Speichern</button></form>');
+  const liste = S().eigene.length ? ab('Deine eigenen Übungen') + karte(S().eigene.map(e => uebungZeile(ueber(e.id))).join('')) : '';
+  return ['Eigene Übung', 'Name, Art und Notiz', form + liste];
+}
+
+// ---------- Wochenplan ----------
+function planEintrag(tag) { return S().plan[tag] || (S().plan[tag] = { art: 'ue', video: '', liste: [] }); }
+function planSeite() {
+  const tag = planTag, p = planEintrag(tag);
+  const tage = '<div class="wahl" role="group" aria-label="Wochentag">' + WKURZ.map((n, i) => '<button type="button" data-a="plantag" data-wert="' + i + '"'
+    + (i === tag ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + n + (S().plan[i] && (S().plan[i].liste.length || S().plan[i].video) ? ' •' : '') + '</button>').join('') + '</div>';
+  let h = tage + ab(WTAGE[tag]) + karte('<div class="breit">' + knopfReihe('planart', '', [['ue', 'Eigene Übungen'], ['video', 'YouTube-Video']], p.art) + '</div>');
+  if (p.art === 'video') {
+    h += karte(text('<p><label>Link zum YouTube-Video<input class="eingabe" id="videoLink" type="url" value="' + sauber(p.video) + '" placeholder="https://www.youtube.com/watch?v=…"></label></p>'
+      + (videoOk(p.video) ? '<p><a href="' + sauber(p.video) + '" target="_blank" rel="noopener noreferrer">Auf YouTube öffnen</a></p>' : '<p><small>Link einfügen, dann steht das Video an diesem Tag bereit.</small></p>')));
+  } else {
+    const optionen = (x) => GRUPPEN.map((g, gi) => '<optgroup label="' + g + '">' + UEBUNGEN.filter(u => u.g === gi).map(u =>
+      '<option value="' + u.id + '"' + (u.id === x.id ? ' selected' : '') + '>' + sauber(u.name) + '</option>').join('') + '</optgroup>').join('')
+      + (S().eigene.length ? '<optgroup label="Eigene Übungen">' + S().eigene.map(e => '<option value="' + e.id + '"' + (e.id === x.id ? ' selected' : '') + '>' + sauber(e.name) + '</option>').join('') + '</optgroup>' : '');
+    const stell = (i, feld, wert, name) => '<div class="stell"><small>' + name + '</small><span>'
+      + '<button type="button" class="rund" data-a="st" data-i="' + i + '" data-feld="' + feld + '" data-d="-1" aria-label="' + name + ' weniger">−</button>'
+      + '<b>' + wert + '</b><button type="button" class="rund" data-a="st" data-i="' + i + '" data-feld="' + feld + '" data-d="1" aria-label="' + name + ' mehr">+</button></span></div>';
+    h += p.liste.map((x, i) => {
+      const u = ueber(x.id) || { art: 'zeit' };
+      return karte('<div class="text"><p class="kopfz"><select class="eingabe" data-plan-ue="' + i + '" aria-label="Übung">' + optionen(x) + '</select>'
+        + '<button type="button" class="rund" data-a="plan-weg" data-i="' + i + '" aria-label="Übung entfernen">×</button></p>'
+        + '<div class="stellen">' + stell(i, 'wert', x.wert, u.art === 'zaehlen' ? 'Wiederholungen' : 'Sekunden')
+        + stell(i, 'pause', x.pause, 'Pause (s)') + stell(i, 'runden', x.runden, 'Durchgänge') + '</div></div>');
+    }).join('');
+    h += p.liste.length < 4 ? '<button type="button" class="neben" data-a="plan-neu">+ Übung hinzufügen (' + p.liste.length + ' von 4)</button>' : '';
+    if (p.liste.length) h += fuss('Etwa ' + listeDauerMin(p.liste) + ' Minuten. Mit Vorlauf und Pausen.');
+  }
+  return ['Mein Wochenplan', 'Je Tag eigene Übungen oder ein Video', h];
+}
+
+// ---------- Befinden ----------
+function befindenSeite() {
+  const w = befindenHeute();
+  return ['Wie geht’s dir heute?', 'Gilt nur für heute',
+    karte(text('<p>Tippe an, wo du Muskelkater hast oder wo etwas weh tut. Die Übungsauswahl passt sich an: Schmerz lässt die Stelle aus, Muskelkater nur Kraft- und Kreislaufübungen.</p>'))
+    + karte(Object.entries(ZONEN).map(([z, n]) => '<div class="breit"><div class="k"><span class="m"><b>' + n + '</b></span></div>'
+      + knopfReihe('zone', z, [['', 'Gut'], ['kater', 'Muskelkater'], ['weh', 'Tut weh']], w[z] || '') + '</div>').join(''))
+    + karte(text('<p><small>Bei starken oder anhaltenden Schmerzen, Schwellung oder nach einem Sturz: nicht üben, sondern ärztlich fragen.</small></p>'))];
+}
+
+// ---------- Dehnen ----------
+let dehnNach = 'rad';
+function dehnenSeite() {
+  const liste = UEBUNGEN.filter(u => u.nach && u.nach.includes(dehnNach))
+    .map(u => uebungZeile(u, blockiert(u.id) ? 'Heute lieber auslassen' : '30 Sekunden je Seite')).join('');
+  return ['Dehnen', 'Auch einfach zwischendurch',
+    '<div class="wahl" role="group" aria-label="Wonach">' + Object.entries(NACH).map(([k, n]) => '<button type="button" data-a="dehnnach" data-wert="' + k + '"'
+      + (k === dehnNach ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + n + '</button>').join('') + '</div>'
+    + ab('Gut nach: ' + NACH[dehnNach]) + karte(liste)
+    + karte(text('<p><small>Sanft dehnen: Es darf ziehen, aber nicht weh tun. Nicht wippen.</small></p>'))];
+}
+
+// ---------- Fortschritt ----------
+function saeulen(werte, namen, einheit) {
+  const max = Math.max(1, ...werte);
+  return '<div class="saeulen">' + werte.map((w, i) => '<span class="s" title="' + sauber(namen[i]) + ': ' + Math.round(w) + ' ' + einheit + '"><b>' + (w ? Math.round(w) : '') + '</b><i style="height:' + (w / max * 76) + 'px"></i><small>' + sauber(namen[i]) + '</small></span>').join('') + '</div>';
+}
+function tabelle(werte, namen, einheit) {
+  return '<details><summary>Als Tabelle</summary><table>' + werte.map((w, i) => '<tr><th>' + sauber(namen[i]) + '</th><td>' + Math.round(w) + ' ' + einheit + '</td></tr>').join('') + '</table></details>';
+}
+function diagramm(titel, werte, namen, einheit, unter) {
+  return '<div class="text"><p><b>' + titel + '</b>' + (unter ? '<br><small>' + unter + '</small>' : '') + '</p>' + saeulen(werte, namen, einheit) + tabelle(werte, namen, einheit) + '</div>';
+}
+function verlaufSeite() {
+  const minuten = minutenJeTag();
+  if (!S().verlauf.length) {
+    return ['Fortschritt', 'Noch keine Einheit', karte(text('<p>Hier erscheint deine Statistik, sobald du eine Einheit abgeschlossen hast. Vorher gibt es keine Beispieldaten.</p>'))];
+  }
+  const acht = [7, 6, 5, 4, 3, 2, 1, 0].map(k => minutenDerWoche(k, minuten));
+  const namen8 = [7, 6, 5, 4, 3, 2, 1, 0].map(k => (k === 0 ? 'jetzt' : '−' + k));
+  const schnitt = Math.round(acht.reduce((a, b) => a + b, 0) / 8);
+  const kachel = (zahl, was) => '<div class="kachel"><b>' + zahl + '</b><small>' + was + '</small></div>';
+  const kacheln = '<div class="kacheln">' + kachel(tageMitEinheit(0, minuten).length, 'Tage diese Woche')
+    + kachel(minutenDerWoche(0, minuten), 'Minuten diese Woche') + kachel(wochenInFolge(minuten), 'Wochen in Folge dabei')
+    + kachel(schnitt, 'Minuten je Woche im Schnitt') + '</div>';
+  const woche = wocheTage(0).map(d => minuten[d] || 0);
+  const uebungen = uebungsVerlauf().slice(0, 6).map(ue => {
+    const einh = ueber(ue.id).art === 'zaehlen' ? 'Wdh.' : 'Sek.';
+    const erster = ue.werte[0].wert, letzter = ue.werte[ue.werte.length - 1].wert;
+    return diagramm(sauber(ueber(ue.id).name), ue.werte.map(w => w.wert), ue.werte.map(w => deutschDatum(w.datum).slice(0, 5)), einh,
+      'Von ' + erster + ' auf ' + letzter + ' ' + einh + ', letzte ' + ue.werte.length + ' Mal');
+  }).join('');
+  const st = stimmungZaehlen();
+  const letzte = S().verlauf.slice(-5).reverse().map(e => '<div class="zeile">' + sym('verlauf') + '<span class="m"><b>' + deutschDatum(e.datum) + ' · ' + sauber(e.einheit)
+    + '</b><small>' + Math.max(1, Math.round(e.sekunden / 60)) + ' Min' + (e.stimmung ? ' · ' + { frisch: 'Frisch', gut: 'Gut', muede: 'Müde' }[e.stimmung] : '') + '</small></span></div>').join('');
+  return ['Fortschritt', 'Statistik und Entwicklung',
+    kacheln
+    + ab('Bewegung in Minuten') + karte(diagramm('Diese Woche', woche, WKURZ, 'Min') + diagramm('Letzte 8 Wochen', acht, namen8, 'Min', '−1 ist die Vorwoche'))
+    + (uebungen ? ab('Deine Übungen') + karte(uebungen) : '')
+    + ab('Wie du dich gefühlt hast') + karte(text('<p>In den letzten 30 Tagen: Frisch ' + st.frisch + ' · Gut ' + st.gut + ' · Müde ' + st.muede + '</p>'))
+    + ab('Zuletzt') + karte(letzte)];
+}
+
+// ---------- Menü ----------
+let datenMeldung = '';
+function menueSeite() {
+  const e = E();
+  const figuren = '<div class="breit"><div class="k"><span class="m"><b>Figur auf den Bildern</b><small>Gilt für alle Übungsbilder</small></span></div>'
+    + knopfReihe('set', 'figur', Object.entries(FIGUREN), e.figur) + '<div class="proben">'
+    + Object.keys(FIGUREN).map(f => '<button type="button" data-a="set" data-feld="figur" data-wert="' + f + '"' + (e.figur === f ? ' class="an"' : '') + ' aria-label="' + FIGUREN[f] + '">'
+      + '<img src="img/uebungen/kniebeuge-' + f + '.jpg" alt="" loading="lazy"><span>' + FIGUREN[f] + '</span></button>').join('') + '</div></div>';
+  const tage = '<div class="breit"><div class="k"><span class="m"><b>Trainingstage</b><small>Die Tage, an denen du üben willst</small></span></div><div class="wahl">'
+    + WKURZ.map((n, i) => '<button type="button" data-a="trainingstag" data-wert="' + i + '" aria-pressed="' + e.trainingstage.includes(i) + '"'
+      + (e.trainingstage.includes(i) ? ' class="an"' : '') + '>' + n + '</button>').join('') + '</div></div>';
+  const rueck = '<div class="breit"><div class="k"><span class="m"><b>Darauf Rücksicht nehmen</b><small>Die App lässt Übungen für diese Stellen aus</small></span></div><div class="wahl">'
+    + Object.entries(BESCHWERDEN).map(([k, n]) => '<button type="button" data-a="meiden" data-wert="' + k + '" aria-pressed="' + e.meiden.includes(k) + '"'
+      + (e.meiden.includes(k) ? ' class="an"' : '') + '>' + n + '</button>').join('') + '</div></div>';
+  const darst = knopfReihe('darstellung', '', [['standard', 'Standard'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], Geruest.darstellung());
+  return ['Menü', 'Einstellungen, Hilfe und Infos',
+    karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Aktiv, beweglich, entspannt – direkt zu Hause.</small></span></div>')
+    + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit')
+      + '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>')
+    + ab('Einstellungen') + karte(figuren
+      + auswahl('Dauer der Einheit', 'So lang ist „Heute“', 'set', 'dauer', DAUERN.map(m => [m, m + ' Min']))
+      + auswahl('Wochenziel', 'So oft möchtest du pro Woche üben', 'set', 'ziel', [[3, '3'], [4, '4']])
+      + tage
+      + auswahl('Pause zwischen Übungen', 'Zeit zum Umstellen', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
+      + auswahl('Wiederholungen zählen', 'Wie bei Kniebeugen und Ähnlichem', 'set', 'zaehlweise', [['tippen', 'Tippen'], ['takt', 'Takt']])
+      + schalter('aufwaermen', 'Aufwärmen und Ausklingen', 'In jeder Einheit, zählt zur Übungszeit')
+      + schalter('ton', 'Signalton', 'Am Ende jeder Übung')
+      + schalter('wach', 'Bildschirm anlassen', 'Während einer Einheit')
+      + schalter('startbild', 'Startbild zeigen', 'Beim Öffnen der App')
+      + rueck)
+    + ab('Daten und Info') + karte(zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
+      + zeile('neu', 'neu', 'Was ist neu') + zeile('quellen', 'quelle', 'Quellen und Lizenzen') + zeile('ueber', 'info', 'Über die App'))
+    + ab('Weitere Apps') + karte('<a class="zeile" href="https://dieterstolpmann.github.io/" target="_blank" rel="noopener">' + sym('stern')
+      + '<span class="m"><b>Alle Apps</b><small>Alle Apps der CAVE-Familie auf einer Seite</small></span>' + sym('pfeil', 18) + '</a>')
+    + fuss('Version ' + MARKE.version + '<br>2026 by Dieter Stolpmann with Claude Code')];
+}
+function datenSeite() {
+  return ['Daten sichern und laden', 'Auf diesem Gerät',
+    karte(text('<p>Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
+      + '<p><small>Die Datei enthält keine Konten und keine Namen, nur deine Einheiten und Einstellungen.</small></p>'))
+    + '<div class="knoepfe"><button type="button" class="gross" data-a="daten-sichern">Daten sichern</button>'
+    + '<button type="button" class="neben" data-a="daten-laden">Daten laden</button>'
+    + '<input type="file" id="datei" accept="application/json,.json" hidden></div>'
+    + (datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '')];
+}
+function hilfeSeite() {
+  return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
+    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit anhalten, eine Übung überspringen oder die Einheit abbrechen.'],
+    ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
+    ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
+    ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
+    ['Haken und Woche', 'Nach einer Einheit bekommt der Tag einen Haken. Danach fragt die App kurz, wie es dir geht und ob die Einheit zu leicht oder zu schwer war. Verpasste Tage werden nicht angemahnt.'],
+    ['Aufs Handy legen', 'Android: im Browser-Menü „App installieren“. iPhone: in Safari „Teilen“, dann „Zum Home-Bildschirm“.'],
+    ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
+}
+function neuSeite() {
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<ul class="text"><li>Erste nutzbare Version: Heute, Übungen, Wochenplan, Befinden, Dehnen und Fortschritt.</li>'
+    + '<li>Eigene Übungen, Daten sichern und laden, Startbild und Darstellung Hell oder Dunkel.</li></ul>'))];
+}
+function quellenSeite() {
+  return ['Quellen und Lizenzen', 'Texte, Bilder, Quelltext', texte([
+    ['Übungen', 'Die Übungstexte sind eigene Entwürfe und nicht fachlich geprüft. Sie stammen aus keiner fremden Übungsdatenbank.'],
+    ['Übungsbilder', 'Die Bilder im Holzschnitt-Stil wurden mit Google Gemini erstellt. Sie stehen nicht unter der MIT-Lizenz des Quelltextes.'],
+    ['Symbole', 'Die Linien-Symbole sind selbst gezeichnet. App-Bild: wie die Bilder oben, mit Google Gemini erstellt.'],
+    ['Technik', 'Reine Web-App ohne fremde Bibliotheken. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
+    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Verlauf, Stimmung und Einstellungen bleiben auf diesem Gerät. Nur der Link zu YouTube lädt Daten bei Google, und nur wenn du ihn öffnest.']])];
+}
+function ueberSeite() {
+  return ['Über die App', 'CAVEfit ' + MARKE.version, karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Version ' + MARKE.version + '</small></span></div>'
+    + '<div class="text"><p>CAVEfit hilft, regelmäßig ein bisschen Sport und Yoga zu Hause zu machen, ohne Druck.</p>'
+    + '<p>Bedeutung: <b>C</b>lever, <b>A</b>ktiv, <b>V</b>ital &amp; <b>E</b>ntspannt.</p>'
+    + '<p>Eine Web-App der CAVE-Familie. Gemacht mit Claude Code.</p></div>')];
+}

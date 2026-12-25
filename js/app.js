@@ -1,0 +1,267 @@
+// Start und Steuerung: Seiten wechseln, Ereignisse verteilen, Sicherung laden und speichern, Bilder mit Ersatz.
+const SEITEN = {
+  heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
+  plan: planSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
+  hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
+};
+const HAUPT = ['heute', 'uebungen', 'verlauf', 'menue'];
+const NAMEN = { heute: 'Heute', uebungen: 'Übungen', verlauf: 'Fortschritt', menue: 'Menü' };
+const SYMBOLE = { heute: 'heute', uebungen: 'uebungen', verlauf: 'verlauf', menue: 'menue' };
+let ort = { seite: 'heute', arg: undefined };
+let stapel = [];
+let planTag = heuteTagIndex();
+const begrenzt = (v, min, max) => Math.min(max, Math.max(min, v));
+
+function gehe(seite, arg) {
+  if (HAUPT.includes(seite)) stapel = [];
+  else if (seite !== ort.seite) stapel.push(ort);
+  ort = { seite, arg };
+  datenMeldung = '';
+  window.scrollTo(0, 0);
+  zeichne();
+}
+function zurueck() {
+  ort = stapel.pop() || { seite: 'heute' };
+  zeichne();
+}
+
+// Die ganze Oberfläche neu zeichnen: Kopfzeile, Inhalt und Leiste unten
+function zeichne() {
+  const [titel, unter, html] = SEITEN[ort.seite](ort.arg);
+  document.getElementById('titel').textContent = titel;
+  document.getElementById('unter').textContent = unter || '';
+  document.getElementById('inhalt').innerHTML = html;
+  const unterseite = !HAUPT.includes(ort.seite);
+  const frage = document.getElementById('frage');
+  frage.dataset.a = unterseite ? 'zurueck' : 'frage';
+  frage.innerHTML = unterseite ? sym('zurueck') : '?';
+  frage.setAttribute('aria-label', unterseite ? 'Zurück' : 'Hilfe');
+  const haupt = HAUPT.includes(ort.seite) ? ort.seite : ([...stapel].reverse().find(s => HAUPT.includes(s.seite)) || { seite: 'heute' }).seite;
+  document.getElementById('leiste').innerHTML = HAUPT.map(s => '<button type="button" data-a="gehe" data-seite="' + s + '"'
+    + (s === haupt ? ' class="an" aria-current="page"' : '') + '>' + sym(SYMBOLE[s]) + '<span>' + NAMEN[s] + '</span></button>').join('');
+  document.documentElement.dataset.thema = Geruest.thema();
+}
+
+// Einmal eine Einheit mit „Los geht’s“ oder einer Einzelübung
+function losStarten(quelle, arg) {
+  if (quelle === 'einheit') {
+    const e = EINHEITEN[Number(arg)];
+    if (e) ablaufStarten(einheitSchritte(e), e.name);
+    return;
+  }
+  const h = heuteAufbau();
+  if (h.art === 'video') return window.open(h.link, '_blank', 'noopener');
+  ablaufStarten(h.schritte, h.name);
+}
+function einzelStarten(id) {
+  const u = ueber(id);
+  if (u) ablaufStarten(einzelSchritte(id), u.name);
+}
+
+// Wochenplan: Schritt für Schritt, mit den Grenzen je Art
+function plan_stellen(i, feld, richtung) {
+  const x = planEintrag(planTag).liste[i];
+  if (!x) return;
+  const zaehl = (ueber(x.id) || {}).art === 'zaehlen';
+  if (feld === 'wert') x.wert = begrenzt(x.wert + richtung * (zaehl ? 1 : 5), zaehl ? 1 : 5, zaehl ? 100 : 600);
+  if (feld === 'pause') x.pause = begrenzt(x.pause + richtung * 5, 0, 120);
+  if (feld === 'runden') x.runden = begrenzt(x.runden + richtung, 1, 10);
+}
+
+function eigeneLoeschen(id) {
+  const e = S().eigene.find(x => x.id === id);
+  if (!e) return;
+  if (!confirm('Eigene Übung „' + e.name + '“ löschen? Sie wird auch aus allen Wochenplänen entfernt.')) return;
+  S().eigene = S().eigene.filter(x => x.id !== id);
+  Object.values(S().plan).forEach(p => { p.liste = p.liste.filter(x => x.id !== id); });
+  delete S().stufen[id];
+  store.sichern();
+  zurueck();
+}
+
+// ---------- Ereignisse ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const d = b.dataset;
+  switch (d.a) {
+    case 'gehe': return gehe(d.seite, d.arg);
+    case 'zurueck': return zurueck();
+    case 'frage': return gehe('hilfe');
+    case 'los': return losStarten(d.quelle, d.arg);
+    case 'einzel': return einzelStarten(d.arg);
+    case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
+    case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
+    case 'fertig': if (lauf && !lauf.fertig) naechste(true); return;
+    case 'tipp': if (lauf && !lauf.fertig) zaehle(1); return;
+    case 'minus': if (lauf && !lauf.fertig) zaehle(-1); return;
+    case 'abbrechen':
+      if (lauf && !lauf.fertig && confirm('Einheit abbrechen? Nichts wird gespeichert.')) ablaufStoppen();
+      return;
+    case 'stimmung': if (lauf) { lauf.stimmung = d.wert; fertigZeigen(); } return;
+    case 'urteil': if (lauf) { lauf.urteil = d.wert; fertigZeigen(); } return;
+    case 'speichern': return ablaufSpeichern();
+    case 'eigen-weg': return eigeneLoeschen(d.arg);
+    case 'daten-sichern': return datenSichern();
+    case 'daten-laden': return document.getElementById('datei').click();
+    case 'darstellung': Geruest.setzeDarstellung(d.wert); return zeichne();
+    case 'dehnnach': dehnNach = d.wert; return zeichne();
+    case 'plantag': planTag = Number(d.wert); return zeichne();
+    case 'planart': planEintrag(planTag).art = d.wert; break;
+    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: 'plank', wert: 30, pause: 30, runden: 2 }); break; }
+    case 'plan-weg': planEintrag(planTag).liste.splice(Number(d.i), 1); break;
+    case 'st': plan_stellen(Number(d.i), d.feld, Number(d.d)); break;
+    case 'set': E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
+    case 'trainingstag': {
+      const i = Number(d.wert), l = E().trainingstage;
+      E().trainingstage = l.includes(i) ? l.filter(x => x !== i) : [...l, i].sort();
+      break;
+    }
+    case 'meiden': {
+      const m = d.wert, l = E().meiden;
+      E().meiden = l.includes(m) ? l.filter(x => x !== m) : [...l, m];
+      break;
+    }
+    case 'zone': {
+      const bef = S().befinden;
+      if (bef.datum !== heuteISO()) { bef.datum = heuteISO(); bef.werte = {}; }
+      if (d.wert) bef.werte[d.feld] = d.wert; else delete bef.werte[d.feld];
+      break;
+    }
+    default: return;
+  }
+  store.sichern();
+  zeichne();
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('input[data-key]')) { E()[t.dataset.key] = t.checked; store.sichern(); return; }
+  if (t.matches('select[data-plan-ue]')) {
+    const x = planEintrag(planTag).liste[Number(t.dataset.planUe)];
+    if (x) { x.id = t.value; x.wert = vorgabe(ueber(t.value)); }
+    store.sichern(); return zeichne();
+  }
+  if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
+  if (t.id === 'datei') return dateiLaden(t.files && t.files[0]);
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'eigenForm') return;
+  e.preventDefault();
+  const f = e.target.elements, name = f.name.value.trim();
+  if (!name) return;
+  const art = f.art.value;
+  S().eigene.push({ id: 'eig-' + Date.now().toString(36), name: name.slice(0, 60), art,
+    artText: { zeit: 'Zeit', halten: 'Halten', zaehlen: 'Zähler' }[art] || 'Zeit', notiz: f.notiz.value.trim().slice(0, 200) });
+  store.sichern();
+  zeichne();
+});
+
+// Bilder: Figur 2 nimmt die Figur 1, fehlt auch die, steht „Bild folgt“
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.bild) return;
+  const figur = img.dataset.figur, basis = figur.replace(/2$/, '');
+  if (figur !== basis && !img.dataset.ersatz) {
+    img.dataset.ersatz = '1';
+    img.src = 'img/uebungen/' + img.dataset.bild + '-' + basis + '.jpg';
+    return;
+  }
+  const platz = document.createElement('span');
+  platz.className = img.className + ' ohne';
+  platz.textContent = 'Bild folgt';
+  img.replaceWith(platz);
+}, true);
+
+// ---------- Daten sichern und laden ----------
+function datenSichern() {
+  const inhalt = JSON.stringify({ app: 'cavefit', version: 1, gesichert: new Date().toISOString(), daten: S() }, null, 2);
+  const url = URL.createObjectURL(new Blob([inhalt], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'cavefit-' + heuteISO() + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  datenMeldung = 'Die Datei ist gespeichert. Sie liegt im Download-Ordner deines Geräts.';
+  zeichne();
+}
+function dateiLaden(datei) {
+  if (!datei) return;
+  const leser = new FileReader();
+  leser.onload = () => {
+    const pruefung = datenPruefen(String(leser.result));
+    if (!pruefung.ok) { datenMeldung = pruefung.grund; return zeichne(); }
+    if (!confirm('Die jetzigen Daten auf diesem Gerät werden durch die Sicherung ersetzt. Weiter?')) {
+      datenMeldung = 'Nichts wurde geändert.';
+      return zeichne();
+    }
+    store.daten = pruefung.daten;
+    store.sichern();
+    datenMeldung = 'Die Daten wurden geladen.';
+    zeichne();
+  };
+  leser.readAsText(datei);
+}
+// Prüft eine Sicherung Feld für Feld und übernimmt nur, was zu CAVEfit passt
+function datenPruefen(text) {
+  const fehler = grund => ({ ok: false, grund: grund + ' Nichts wurde geändert.' });
+  let j;
+  try { j = JSON.parse(text); } catch (err) { return fehler('Die Datei ist keine gültige Sicherung (kein JSON).'); }
+  const d = j && j.app === 'cavefit' && j.daten && typeof j.daten === 'object' ? j.daten : null;
+  if (!d) return fehler('Das ist keine CAVEfit-Sicherung.');
+  const zahl = (x, min, max) => typeof x === 'number' && isFinite(x) && x >= min && x <= max;
+  const v = store.vorgabe();
+  const e = d.einstellungen && typeof d.einstellungen === 'object' ? d.einstellungen : {};
+  const einst = v.einstellungen;
+  if (DAUERN.includes(e.dauer)) einst.dauer = e.dauer;
+  if ([3, 4].includes(e.ziel)) einst.ziel = e.ziel;
+  if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
+  if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
+  if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
+  ['aufwaermen', 'ton', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
+  if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
+  if (Array.isArray(e.meiden)) einst.meiden = e.meiden.filter(m => Object.keys(BESCHWERDEN).includes(m));
+
+  const eigene = (Array.isArray(d.eigene) ? d.eigene : []).filter(x => x && typeof x.id === 'string' && x.id.length <= 60
+    && typeof x.name === 'string' && ['zeit', 'halten', 'zaehlen'].includes(x.art))
+    .map(x => ({ id: x.id, name: x.name.slice(0, 60), art: x.art, artText: String(x.artText || '').slice(0, 20), notiz: String(x.notiz || '').slice(0, 200) }));
+  const bekannt = id => UEBUNGEN.some(u => u.id === id) || eigene.some(x => x.id === id);
+
+  const verlauf = (Array.isArray(d.verlauf) ? d.verlauf : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum) && zahl(x.sekunden, 0, 86400))
+    .map(x => ({ datum: x.datum, einheit: String(x.einheit || '').slice(0, 80), sekunden: Math.round(x.sekunden),
+      stimmung: ['frisch', 'gut', 'muede', ''].includes(x.stimmung) ? x.stimmung : '',
+      urteil: ['leicht', 'passt', 'schwer', ''].includes(x.urteil) ? x.urteil : '',
+      uebungen: (Array.isArray(x.uebungen) ? x.uebungen : []).filter(u => u && bekannt(u.id) && zahl(u.wert, 0, 100000))
+        .map(u => ({ id: u.id, wert: Math.round(u.wert) })) }));
+
+  const plan = {};
+  if (d.plan && typeof d.plan === 'object') {
+    Object.keys(d.plan).forEach(k => {
+      const tag = Number(k), p = d.plan[k] || {};
+      if (!Number.isInteger(tag) || tag < 0 || tag > 6) return;
+      const liste = (Array.isArray(p.liste) ? p.liste : [])
+        .filter(x => x && bekannt(x.id) && zahl(x.wert, 1, 600) && zahl(x.pause, 0, 120) && zahl(x.runden, 1, 10))
+        .slice(0, 4).map(x => ({ id: x.id, wert: Math.round(x.wert), pause: Math.round(x.pause), runden: Math.round(x.runden) }));
+      plan[tag] = { art: p.art === 'video' ? 'video' : 'ue', video: typeof p.video === 'string' ? p.video.slice(0, 300) : '', liste };
+    });
+  }
+
+  const b = d.befinden && typeof d.befinden === 'object' ? d.befinden : {};
+  const befinden = { datum: typeof b.datum === 'string' ? b.datum : '', werte: {} };
+  if (b.werte && typeof b.werte === 'object') {
+    Object.keys(b.werte).forEach(z => { if (Object.keys(ZONEN).includes(z) && ['kater', 'weh'].includes(b.werte[z])) befinden.werte[z] = b.werte[z]; });
+  }
+
+  const stufen = {};
+  if (d.stufen && typeof d.stufen === 'object') {
+    Object.keys(d.stufen).forEach(k => { if (bekannt(k) && [0, 1, 2].includes(d.stufen[k])) stufen[k] = d.stufen[k]; });
+  }
+  return { ok: true, daten: { einstellungen: einst, verlauf, plan, eigene, befinden, stufen } };
+}
+
+// ---------- Start ----------
+zeichne();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* ohne Offline-Betrieb weiter */ });
+}

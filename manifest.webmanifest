@@ -1,0 +1,17 @@
+{
+  "name": "CAVEfit",
+  "short_name": "CAVEfit",
+  "description": "Fitness zu Hause: sanfte Einheiten mit Timer und Zähler, ohne Studio und fast ohne Geräte",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#f5efe2",
+  "background_color": "#f5efe2",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

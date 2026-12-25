@@ -1,0 +1,11 @@
+Drittanbieter-Hinweise zu CAVEfit
+
+Fremde Bibliotheken: keine. Die App läuft ohne externe Skripte, Schriften oder Schablonen.
+
+Bilder: Die Übungsbilder (img/uebungen/) und das App-Symbol (img/icon-*.png) wurden mit Google Gemini
+erstellt. Die Nutzungsbedingungen von Google Gemini gelten dafür. Sie stehen nicht unter der MIT-Lizenz
+des Quelltextes (siehe LICENSE).
+
+Symbole in der App (Menü, Leiste, Ablauf) sind selbst gezeichnet.
+
+Die Übungstexte sind eigene Entwürfe und nicht fachlich geprüft. Keine Inhalte aus fremden Übungsdatenbanken.
