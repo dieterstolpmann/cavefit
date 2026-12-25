@@ -22,6 +22,7 @@ const karte = x => '<div class="karte">' + x + '</div>';
 const ab = x => '<h3 class="ab">' + x + '</h3>';
 const text = x => '<div class="text">' + x + '</div>';
 const fuss = x => '<p class="fuss">' + x + '</p>';
+const appFuss = () => fuss('Version ' + MARKE.version + '<br>2026 by Dieter Stolpmann with Claude Code');
 // Zeile, die zu einer Seite führt
 const zeile = (seite, icon, titel, unter, arg) => '<button type="button" class="zeile" data-a="gehe" data-seite="' + seite + '"'
   + (arg !== undefined ? ' data-arg="' + sauber(arg) + '"' : '') + '>' + sym(icon) + '<span class="m"><b>' + titel + '</b>'
@@ -311,8 +312,7 @@ function menueSeite() {
     + ab('Daten und Info') + karte(zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
       + zeile('neu', 'neu', 'Was ist neu') + zeile('quellen', 'quelle', 'Quellen und Lizenzen') + zeile('ueber', 'info', 'Über die App'))
     + ab('Weitere Apps') + karte('<a class="zeile" href="https://dieterstolpmann.github.io/" target="_blank" rel="noopener">' + sym('stern')
-      + '<span class="m"><b>Alle Apps</b><small>Alle Apps der CAVE-Familie auf einer Seite</small></span>' + sym('pfeil', 18) + '</a>')
-    + fuss('Version ' + MARKE.version + '<br>2026 by Dieter Stolpmann with Claude Code')];
+      + '<span class="m"><b>Alle Apps</b><small>Alle Apps der CAVE-Familie auf einer Seite</small></span>' + sym('pfeil', 18) + '</a>')];
 }
 function datenSeite() {
   return ['Daten sichern und laden', 'Auf diesem Gerät',
@@ -335,7 +335,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.4</b></p><ul><li>Finger auf das Display legen: Die Übung steht, bis du loslässt.</li><li>Die Zahl im Kreis steht höher, der Hinweis darf zweizeilig sein.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.5</b></p><ul><li>Name und Version stehen unten auf jeder Seite und auf dem Startbild.</li></ul>'
+    + '<p><b>Version 0.5.4</b></p><ul><li>Finger auf das Display legen: Die Übung steht, bis du loslässt.</li><li>Die Zahl im Kreis steht höher, der Hinweis darf zweizeilig sein.</li></ul>'
     + '<p><b>Version 0.5.3</b></p><ul><li>Der Hinweis im Kreis ist noch größer.</li></ul>'
     + '<p><b>Version 0.5.2</b></p><ul><li>Der Hinweis („Bewegen“, „Erholen“ …) steht groß im Kreis.</li><li>Der Ring wird bis zum Ende voll.</li></ul>'
     + '<p><b>Version 0.5.1</b></p><ul><li>27 neue Übungsbilder für die Figur „Mann 1“.</li></ul>'

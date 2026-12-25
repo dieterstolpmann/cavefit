@@ -30,7 +30,7 @@ function zeichne() {
   const [titel, unter, html] = SEITEN[ort.seite](ort.arg);
   document.getElementById('titel').textContent = titel;
   document.getElementById('unter').textContent = unter || '';
-  document.getElementById('inhalt').innerHTML = html + (ort.seite === 'menue' ? '' : fuss('Version ' + MARKE.version)); // das Menü hat seine eigene Fußzeile
+  document.getElementById('inhalt').innerHTML = html + appFuss();
   const unterseite = !HAUPT.includes(ort.seite);
   const frage = document.getElementById('frage');
   frage.dataset.a = unterseite ? 'zurueck' : 'frage';
