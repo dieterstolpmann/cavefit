@@ -113,6 +113,11 @@ td { text-align:right; }
 .ring small { font-size:1.6rem; line-height:1.15; font-weight:700; color:var(--akzent); max-width:6.8em; min-height:2.3em; text-align:center; margin-top:.2rem; }
 .ablauf { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .ablauf img { -webkit-user-drag:none; }
+.balken { display:flex; gap:3px; width:100%; max-width:300px; margin:0 0 .5rem; flex:none; }
+.balken i { flex-basis:0; min-width:6px; height:10px; border-radius:5px; background:var(--cover); overflow:hidden; }
+.balken i.ruhe { height:6px; align-self:center; }
+.balken u { display:block; height:100%; background:var(--glut); }
+.balken i.ruhe u { background:var(--leise); }
 button.ring { border:0; padding:0; color:inherit; user-select:none; touch-action:manipulation; }
 #satz { font-weight:700; font-variant-numeric:tabular-nums; }
 .ablauf-antippen { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }

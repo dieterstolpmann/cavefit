@@ -196,6 +196,9 @@ function tick() {
   stand();
 }
 
+// Tätigkeit im Kreis bei Übungen auf Zeit
+const TAETIGKEIT = { nacken: 'Lockern', armkreisen: 'Kreisen', 'plank-saege': 'Vor und zurück' };
+
 // Was gerade angezeigt wird: Zahl, Fortschritt des Rings und Hinweis
 function anzeige() {
   const st = lauf.schritte[lauf.i];
@@ -214,9 +217,36 @@ function anzeige() {
     const x = lauf.s % 10, ein = x < 4;
     return { zahl: ein ? 4 - x : 10 - x, teil: ein ? (x + 1) / 4 : (x - 3) / 6, hinweis: ein ? 'Einatmen' : 'Ausatmen' };
   }
-  let hinweis = st.art === 'halten' ? 'Ruhig halten' : '';
+  let hinweis = st.art === 'halten' ? 'Ruhig halten' : TAETIGKEIT[st.id] || 'Bewegen';
   if (st.seiten) hinweis = lauf.s < st.dur / 2 ? 'Erste Seite' : 'Seite wechseln';
   return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis };
+}
+// Balken unter dem Kreis: alle Teile der laufenden Übung (Bereitmachen, Sätze, Pausen, bei Bedarf Seiten und Intervalle).
+// Die Breite entspricht der Dauer, gefüllt ist, was schon geschafft ist.
+function balkenTeile() {
+  const s = lauf.schritte;
+  let a = lauf.i;
+  while (a > 0 && s[a].typ !== 'bereit') a--;
+  const teile = [];
+  for (let j = a; j < s.length && (j === a || s[j].typ !== 'bereit'); j++) {
+    const st = s[j];
+    let stuecke = [[st.dur, st.typ === 'uebung']];
+    if (st.typ === 'uebung' && st.art === 'intervall') {
+      stuecke = [];
+      for (let t = 0; t < st.dur; t += 30) {
+        stuecke.push([Math.min(20, st.dur - t), true]);
+        if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), false]);
+      }
+    } else if (st.typ === 'uebung' && st.seiten) stuecke = [[st.dur / 2, true], [st.dur / 2, true]];
+    // geschafft in Sekunden dieses Schritts
+    let weg = j < lauf.i ? st.dur : 0;
+    if (j === lauf.i) weg = st.typ === 'uebung' && st.art === 'zaehlen' ? st.dur * lauf.zahl / st.wert : lauf.s + 1;
+    stuecke.forEach(([dauer, aktiv]) => {
+      teile.push({ dauer, aktiv, voll: Math.min(1, Math.max(0, weg / dauer)) });
+      weg -= dauer;
+    });
+  }
+  return teile.map(t => '<i' + (t.aktiv ? '' : ' class="ruhe"') + ' style="flex-grow:' + t.dauer + '"><u style="width:' + Math.round(t.voll * 100) + '%"></u></i>').join('');
 }
 // Wo man gerade steht: Satz und je nach Übung Wiederholungen, Sekunden, Intervall oder Atemzug
 function satzText() {
@@ -261,6 +291,7 @@ function stand() {
   document.getElementById('hinweis').textContent = a.hinweis;
   haltKnopf();
   document.getElementById('satz').textContent = satzText();
+  document.getElementById('balken').innerHTML = balkenTeile();
   const zaehlPlatz = document.getElementById('ring');
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
@@ -290,6 +321,7 @@ function ablaufZeichnen() {
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
     + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + E().figur + '.jpg" alt="">' : '')
     + kreis
+    + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
     + '<h2>' + (ue ? '<button type="button" class="ablauf-antippen"' + details + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
     + '<p id="satz">' + satzText() + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')

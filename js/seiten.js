@@ -335,7 +335,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.5</b></p><ul><li>Name und Version stehen unten auf jeder Seite und auf dem Startbild.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.6</b></p><ul><li>Unter dem Kreis zeigt ein Balken alle Teile der Übung.</li><li>Beim Nackenlockern, Armkreisen und bei der Plank-Säge steht die Tätigkeit im Kreis.</li></ul>'
+    + '<p><b>Version 0.5.5</b></p><ul><li>Name und Version stehen unten auf jeder Seite und auf dem Startbild.</li></ul>'
     + '<p><b>Version 0.5.4</b></p><ul><li>Finger auf das Display legen: Die Übung steht, bis du loslässt.</li><li>Die Zahl im Kreis steht höher, der Hinweis darf zweizeilig sein.</li></ul>'
     + '<p><b>Version 0.5.3</b></p><ul><li>Der Hinweis im Kreis ist noch größer.</li></ul>'
     + '<p><b>Version 0.5.2</b></p><ul><li>Der Hinweis („Bewegen“, „Erholen“ …) steht groß im Kreis.</li><li>Der Ring wird bis zum Ende voll.</li></ul>'
