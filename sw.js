@@ -1,5 +1,5 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-005';
+const LAGER = 'cavefit-006';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
   'css/geruest.css', 'css/app.css',
   'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/app.js', 'js/splash.js',
@@ -18,6 +18,7 @@ const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICE
   'img/uebungen/dehn-brust-frau.jpg',
   'img/uebungen/dehn-hinten-frau.jpg',
   'img/uebungen/dehn-huefte-frau.jpg',
+  'img/uebungen/dehn-po-frau.jpg',
   'img/uebungen/dehn-ruecken-frau.jpg',
   'img/uebungen/dehn-schulter-frau.jpg',
   'img/uebungen/dehn-seite-frau.jpg',
