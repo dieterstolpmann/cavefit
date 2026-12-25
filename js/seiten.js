@@ -113,8 +113,9 @@ function heuteSeite() {
     + text('<p>Geschafft: ' + trainiert + ' von ' + E().ziel + ' Tagen. Gestrichelt sind deine Trainingstage.</p><p><small>Jeder Tag zählt. Ein ausgelassener Tag ist kein Problem.</small></p>'));
   const w = befindenHeute(), info = Object.entries(w).filter(x => x[1]).map(([z, v]) => ZONEN[z] + (v === 'weh' ? ' tut weh' : ': Muskelkater'));
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
-    hero + vorschau
-    + ab('Befinden') + karte(zeile('befinden', 'herz', 'Wie geht’s dir heute?', info.length ? info.join(' · ') : 'Muskelkater oder Schmerzen angeben'))
+    ab('Befinden') + karte(zeile('befinden', 'herz', 'Wie geht’s dir heute?', info.length ? info.join(' · ') : 'Muskelkater oder Schmerzen angeben'))
+    + hero
+    + vorschau
     + ab('Diese Woche') + woche
     + ab('Mehr') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
 }
@@ -329,7 +330,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.4.0</b></p><ul><li>„Heute dran“ mit Vorschaubildern; antippen zeigt die Erklärung.</li><li>Dauer frei einstellbar, auch nur für heute.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.4.1</b></p><ul><li>„Befinden“ steht jetzt ganz oben auf der Startseite.</li></ul>'
+    + '<p><b>Version 0.4.0</b></p><ul><li>„Heute dran“ mit Vorschaubildern; antippen zeigt die Erklärung.</li><li>Dauer frei einstellbar, auch nur für heute.</li></ul>'
     + '<p><b>Version 0.3.0</b></p><ul><li>Die Zurück-Geste führt eine Seite zurück, statt die App zu schließen.</li><li>Updates laden nur noch neue Bilder.</li></ul>'
     + '<p><b>Version 0.2.0</b></p><ul>'
     + '<li>Beim ersten Start fragt die App nach deinem Namen und spricht dich damit an passenden Stellen an. Überspringen ist möglich; Ändern und Löschen geht im Menü.</li>'
