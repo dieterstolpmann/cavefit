@@ -113,7 +113,7 @@ document.addEventListener('touchstart', e => {
   halteSeit = Date.now();
   halteUhr = setTimeout(() => {
     const h = document.getElementById('hinweis');
-    if (lauf && lauf.finger && !lauf.halt && h) h.textContent = 'Angehalten';
+    if (lauf && lauf.finger && !lauf.fertig && h) { h.textContent = 'Angehalten'; ablaufEl().dataset.phase = 'halt'; }
   }, 250);
 }, { passive: true });
 document.addEventListener('click', e => {
@@ -164,8 +164,8 @@ function naechste(erledigt) {
   lauf.uhr = setInterval(tick, 1000);
   // Signal zum Übergang: Übung fertig, Satz vorbei (Pause) oder Los
   const nach = lauf.schritte[lauf.i];
-  if (erledigt && st.typ === 'uebung' && (!nach || nach.typ === 'bereit')) klang('ende');
-  if (nach && nach.typ === 'pause') klang('pause');
+  if (erledigt && st.typ === 'uebung' && (!nach || nach.typ === 'bereit' || nach.ende)) klang('ende');
+  else if (nach && nach.typ === 'pause') klang('pause');
   if (nach && nach.typ === 'uebung') klang('los');
   schrittBeginnt();
 }
@@ -203,7 +203,7 @@ const TAETIGKEIT = { nacken: 'Lockern', armkreisen: 'Kreisen', 'plank-saege': 'V
 function anzeige() {
   const st = lauf.schritte[lauf.i];
   if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Mach dich bereit' };
-  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Kurz ausruhen' };
+  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: st.ende ? 'Erholen' : 'Kurz ausruhen' };
   if (st.art === 'zaehlen') {
     let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
@@ -224,6 +224,7 @@ function anzeige() {
 // Phase für die Farbe: vorbereiten weißlich, Pause und Erholen gelblich, aktiv grün
 function phaseJetzt() {
   const st = lauf.schritte[lauf.i];
+  if (lauf.halt || lauf.finger) return 'halt';
   if (st.typ === 'bereit') return 'bereit';
   return st.typ === 'pause' || (st.art === 'intervall' && lauf.s % 30 >= 20) ? 'ruhe' : 'aktiv';
 }
@@ -258,6 +259,7 @@ function balkenTeile() {
 function satzText() {
   let st = lauf.schritte[lauf.i];
   const laeuft = st.typ === 'uebung';
+  if (st.ende) return 'Übung geschafft';
   if (!laeuft) st = lauf.schritte.slice(lauf.i).find(s => s.typ === 'uebung');
   if (!st) return '';
   const von = (x, y) => (laeuft ? x + ' von ' + y : y);
@@ -284,7 +286,7 @@ function haltKnopf() {
 function ablaufDetails(id) {
   if (!lauf || lauf.fertig) return;
   lauf.halt = true;
-  haltKnopf();
+  stand();
   uebungFenster(id);
 }
 // Nur Zahl, Ring und Hinweis aktualisieren, damit die Knöpfe beim Tippen stehen bleiben
@@ -294,7 +296,7 @@ function stand() {
   if (!rest) return;
   rest.textContent = a.zahl;
   document.getElementById('ring').style.setProperty('--teil', Math.min(1, Math.max(0, a.teil)));
-  document.getElementById('hinweis').textContent = a.hinweis;
+  document.getElementById('hinweis').textContent = lauf.halt ? 'Angehalten' : a.hinweis;
   haltKnopf();
   document.getElementById('satz').textContent = satzText();
   document.getElementById('balken').innerHTML = balkenTeile();
@@ -320,7 +322,7 @@ function ablaufZeichnen() {
   const kopfText = k ? 'Übung ' + k + ' von ' + K : '';
   let titel = name;
   if (bereit) titel = 'Gleich: ' + name;
-  if (st.typ === 'pause') titel = 'Pause';
+  if (st.typ === 'pause') titel = st.ende ? 'Erholung' : 'Pause';
   const details = ue ? ' data-a="ablauf-info" data-arg="' + sauber(ue.id) + '" aria-haspopup="dialog"' : '';
   el.innerHTML = '<div class="ablauf-kopf"><span>' + kopfText + '</span>'
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'

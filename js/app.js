@@ -1,5 +1,6 @@
 // Start und Steuerung: Seiten wechseln, Ereignisse verteilen, Sicherung laden und speichern, Bilder mit Ersatz.
 const SEITEN = {
+  folge: folgeSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
   plan: planSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
   hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
@@ -94,6 +95,30 @@ document.addEventListener('click', e => {
     case 'heute-weg': S().heuteWeg = { datum: heuteISO(), ids: [...heuteWeg(), d.arg] }; break;
     case 'heute-zurueck': delete S().heuteWeg; break;
     case 'ignorieren': E().ignoriert = ignoriert(d.arg) ? E().ignoriert.filter(x => x !== d.arg) : [...(E().ignoriert || []), d.arg]; break;
+    case 'zahnrad': {
+      zahnradOffen = zahnradOffen === d.arg ? '' : d.arg;
+      zeichne();
+      const w = document.getElementById('werte');
+      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    case 'folge-dazu': return folgeFenster(d.arg);
+    case 'folge-neu': { const f = folgeAnlegen(''); store.sichern(); return gehe('folge', f.id); }
+    case 'folge-wahl': S().folgeWahl = d.arg; break;
+    case 'folge-heute': S().folgeWahl = S().folgeWahl === d.arg ? '' : d.arg; break;
+    case 'folge-los': { const f = folgeVon(d.arg); if (f) ablaufStarten(folgeSchritte(f), f.name); return; }
+    case 'folge-raus': { const f = folgeVon(ort.arg); if (f) f.liste = f.liste.filter(x => x !== d.arg); break; }
+    case 'folge-weg': {
+      const f = folgeVon(d.arg);
+      if (!f || !confirm('Die Sequenz „' + f.name + '“ löschen?')) return;
+      S().folgen = folgen().filter(x => x !== f);
+      if (S().folgeWahl === f.id) S().folgeWahl = '';
+      store.sichern();
+      return zurueck();
+    }
+    case 'einstellen': zahnradOffen = d.arg; return gehe('detail', d.arg);
+    case 'schwer': schwieriger(d.arg, Number(d.d)); break;
+    case 'werte-weg': delete S().anpassung[d.arg]; delete S().stufen[d.arg]; break;
     case 'ablauf-info': return ablaufDetails(d.arg);
     case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
     case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
@@ -158,6 +183,23 @@ document.addEventListener('change', e => {
     store.sichern(); return zeichne();
   }
   if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
+  if (t.id === 'folgeName') {
+    const f = folgeVon(t.dataset.id);
+    if (f && t.value.trim()) { f.name = t.value.trim().slice(0, 40); store.sichern(); }
+    return zeichne();
+  }
+  if (t.id === 'folgeNeu') {
+    const f = folgeVon(t.dataset.id);
+    if (f && t.value && !f.liste.includes(t.value)) { f.liste.push(t.value); store.sichern(); }
+    return zeichne();
+  }
+  if (t.matches('input[data-wertfeld]')) {
+    const id = t.dataset.id, f = t.dataset.wertfeld, [min, max] = WERTFELDER[f];
+    const a = Object.assign({}, anp(id)), zahl = Math.round(Number(t.value));
+    if (t.value === '' || !isFinite(zahl)) delete a[f]; else a[f] = begrenzt(zahl, min, max);
+    (S().anpassung || (S().anpassung = {}))[id] = a;
+    store.sichern(); return zeichne();
+  }
   if (t.id === 'heuteDauer') {
     S().einmal = { datum: heuteISO(), minuten: Number(t.value) };
     store.sichern(); return zeichne();
@@ -329,7 +371,21 @@ function datenPruefen(text) {
   if (d.stufen && typeof d.stufen === 'object') {
     Object.keys(d.stufen).forEach(k => { if (bekannt(k) && [0, 1, 2].includes(d.stufen[k])) stufen[k] = d.stufen[k]; });
   }
-  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen } };
+  const anpassung = {};
+  if (d.anpassung && typeof d.anpassung === 'object') {
+    Object.keys(d.anpassung).forEach(k => {
+      const q = d.anpassung[k];
+      if (!bekannt(k) || !q || typeof q !== 'object') return;
+      const a = {};
+      if (Number.isInteger(q.n) && q.n >= N_MIN && q.n <= N_MAX) a.n = q.n;
+      Object.entries(WERTFELDER).forEach(([f, [min, max]]) => { if (Number.isInteger(q[f]) && q[f] >= min && q[f] <= max) a[f] = q[f]; });
+      anpassung[k] = a;
+    });
+  }
+  const folgenNeu = (Array.isArray(d.folgen) ? d.folgen : []).filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{2,40}$/.test(f.id) && typeof f.name === 'string' && Array.isArray(f.liste))
+    .slice(0, 50).map(f => ({ id: f.id, name: f.name.slice(0, 40), liste: [...new Set(f.liste.filter(bekannt))].slice(0, 40) }));
+  const folgeWahl = folgenNeu.some(f => f.id === d.folgeWahl) ? d.folgeWahl : '';
+  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl } };
 }
 
 // ---------- Start ----------

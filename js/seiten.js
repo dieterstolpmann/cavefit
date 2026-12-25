@@ -52,6 +52,38 @@ function uebungZeile(u, unter) {
 const ignorierKnopf = id => '<button type="button" class="neben" data-a="ignorieren" data-arg="' + sauber(id) + '">'
   + (ignoriert(id) ? 'Wieder verwenden' : 'Diese Übung ignorieren') + '</button>';
 
+// Abfolge einer Übung mit den eigenen Werten, dazu einfacher / schwieriger und das Zahnrad zum Festlegen
+let zahnradOffen = '';
+const SYM_ZAHNRAD = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>';
+const SYM_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const SYM_START = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
+// Hinter dem Zahnrad: eigene Werte und das Ignorieren
+function zahnradTeil(u) {
+  if (zahnradOffen !== u.id) return '';
+  const w = werteVon(u, grundwerte(u)), a = anp(u.id);
+  const feld = (name, titel, wert) => '<label class="zeile"><span class="m"><b>' + titel + '</b></span><input class="eingabe kurz" type="number" inputmode="numeric" data-wertfeld="' + name
+    + '" data-id="' + sauber(u.id) + '" min="' + WERTFELDER[name][0] + '" max="' + WERTFELDER[name][1] + '" value="' + wert + '"></label>';
+  return '<div id="werte">' + ab('Eigene Werte') + karte(feld('saetze', 'Sätze', w.saetze) + feld('vor', 'Vorbereitung (s)', w.vor)
+    + feld('wert', u.art === 'zaehlen' ? 'Wiederholungen' : 'Übungszeit (s)', w.wert) + feld('pause', 'Pause (s)', w.pause) + feld('ende', 'Erholung am Ende (s)', w.ende))
+    + '<p><small>Eigene Werte gelten in jeder Einheit.</small></p>'
+    + (Object.keys(a).length ? '<button type="button" class="neben" data-a="werte-weg" data-arg="' + sauber(u.id) + '">Zurück auf die Vorgabe</button>' : '')
+    + ignorierKnopf(u.id) + '</div>';
+}
+// Abfolge einer Übung, dazu einfacher / schwieriger
+function abfolge(u) {
+  const x = grundwerte(u), a = anp(u.id), n = schritteZahl(u.id);
+  const einheit = u.art === 'zaehlen' ? ' Wdh.' : ' s';
+  const zeilen = schritteVon(x).map(s => {
+    const [phase, name, menge] = s.typ === 'bereit' ? ['bereit', 'Vorbereiten', s.dur + ' s']
+      : s.typ === 'pause' ? ['ruhe', s.ende ? 'Erholung am Ende' : 'Pause', s.dur + ' s'] : ['aktiv', s.n > 1 ? 'Satz ' + s.nr : 'Üben', s.wert + einheit];
+    return '<li class="' + phase + '"><span>' + name + '</span><b>' + menge + '</b></li>';
+  }).join('');
+  return ab('Abfolge') + karte('<ul class="abfolge">' + zeilen + '</ul>')
+    + '<div class="reihe"><button type="button" class="neben" data-a="schwer" data-d="-1" data-arg="' + sauber(u.id) + '">− Einfacher</button>'
+    + '<button type="button" class="neben" data-a="schwer" data-d="1" data-arg="' + sauber(u.id) + '">+ Schwieriger</button></div>'
+    + '<p><small>Gilt ab dem nächsten Mal' + (a.wert === undefined && n ? ', gerade ' + Math.abs(n) + (Math.abs(n) === 1 ? ' Stufe ' : ' Stufen ') + (n > 0 ? 'schwieriger' : 'einfacher') : '') + '. In Programmen können die Ausgangswerte etwas abweichen.</small></p>';
+}
+
 // Was heute ansteht, als Zeilen für die Vorschau
 function vorschauZeilen(schritte) {
   return schritte.map((b, idx) => {
@@ -87,10 +119,11 @@ function uebungFenster(id) {
     + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
     + (u.achten.length ? '<p><b>Darauf achten</b></p><ul>' + u.achten.map(x => '<li>' + sauber(x) + '</li>').join('') + '</ul>' : '')
     + (u.stufen ? '<p><small>' + ['Leicht', 'Normal', 'Schwer'].map((w, i) => w + ': ' + u.stufen[i]).join(' · ') + '</small></p>' : '')
-    + '<button type="button" class="gross">Schließen</button>' + (lauf ? '' : ignorierKnopf(u.id));
+    + '<button type="button" class="gross">Schließen</button>'
+    + (lauf ? '' : '<button type="button" class="neben mit-symbol" data-a="einstellen" data-arg="' + sauber(u.id) + '">' + SYM_ZAHNRAD + ' Ablauf anpassen</button>');
   d.querySelector('button').addEventListener('click', () => d.close());
-  const aus = d.querySelector('[data-a="ignorieren"]');
-  if (aus) aus.addEventListener('click', () => d.close()); // umgeschaltet wird in app.js
+  // umgeschaltet bzw. geöffnet wird in app.js
+  d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => d.close()));
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.appendChild(d);
@@ -108,11 +141,11 @@ function heuteSeite() {
   const hero = karte('<div class="heute"><img src="img/icon-512.png" alt="">'
     + (nameVon() ? '<p class="gruss">Hallo, ' + sauber(nameVon()) + '!</p>' : '')
     + '<h2>' + sauber(h.titel) + '</h2>'
-    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() ? ' Nur heute geändert.' : '')) + '</p>'
+    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() && h.art !== 'folge' ? ' Nur heute geändert.' : '')) + '</p>'
     + start
     + '<button type="button" class="neben" data-a="gehe" data-seite="uebungen">Andere Einheit wählen</button></div>');
   const weg = heuteWeg().length;
-  const vorschau = h.art === 'video' ? '' : dauerKopf() + karte(vorschauZeilen(h.schritte) || text('<p>Heute ist nichts übrig.</p>'))
+  const vorschau = h.art === 'video' ? '' : (h.art === 'folge' ? ab('Heute dran') : dauerKopf()) + karte(vorschauZeilen(h.schritte) || text('<p>Heute ist nichts übrig.</p>'))
     + (weg ? '<button type="button" class="neben" data-a="heute-zurueck">' + weg + ' weggelassen · zurückholen</button>' : '');
   const belegt = minutenJeTag(), tage = wocheTage(0);
   const trainiert = tageMitEinheit(0, belegt).length;
@@ -123,6 +156,7 @@ function heuteSeite() {
   const w = befindenHeute(), info = Object.entries(w).filter(x => x[1]).map(([z, v]) => ZONEN[z] + (v === 'weh' ? ' tut weh' : ': Muskelkater'));
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
     ab('Befinden') + karte(zeile('befinden', 'herz', 'Wie geht’s dir heute?', info.length ? info.join(' · ') : 'Muskelkater oder Schmerzen angeben'))
+    + folgeWahlLeiste()
     + hero
     + vorschau
     + ab('Diese Woche') + woche
@@ -133,6 +167,7 @@ function heuteSeite() {
 function uebungenSeite() {
   return ['Übungen', 'Nachschlagen, Programme, eigene',
     ab('Nachschlagen') + karte(zeile('alle', 'uebungen', 'Alle Übungen', 'Mit Erklärung und worauf du achten musst') + zeile('eigen', 'plus', 'Eigene Übung anlegen', 'Name, Art und Notiz'))
+    + folgenBlock()
     + ab('Programme mit fester Dauer') + karte(EINHEITEN.map((e, i) => zeile('einheit', 'stern', e.name, e.minuten + ' Minuten · ' + e.text, i)).join(''))
     + ab('Dein Plan') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('befinden', 'herz', 'Wie geht’s dir heute?', 'Muskelkater oder Schmerzen angeben') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
 }
@@ -149,18 +184,20 @@ function detailSeite(id) {
   if (!u) return ['Übung', '', karte(text('<p>Diese Übung gibt es nicht mehr.</p>'))];
   const meiden = u.meiden.map(m => BESCHWERDEN[m]).join(', ');
   const heuteLieber = !ignoriert(id) && blockiert(id);
-  const kopf = karte(text((u.eigen ? '' : figurBild(u, 'muster figur')) + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
-    + (heuteLieber ? '<p><b>Heute lieber auslassen.</b> Passt nicht zu deinem Befinden oder zu deinen Einstellungen. Bei „Einzeln starten“ wird eine passende Übung gezeigt.</p>' : '')));
+  const aus = ignoriert(id), auf = zahnradOffen === id;
+  const knopf = (klasse, aktion, name, inhalt, mehr) => '<button type="button" class="rund ' + klasse + '" data-a="' + aktion + '" data-arg="' + sauber(id) + '" aria-label="' + name + '" title="' + name + '"' + (mehr || '') + '>' + inhalt + '</button>';
+  const leiste = knopf('links', 'zahnrad', 'Werte festlegen oder ignorieren', SYM_ZAHNRAD, ' aria-expanded="' + auf + '"')
+    + (aus ? '' : knopf('mitte', 'folge-dazu', 'Zu einer Sequenz hinzufügen', SYM_PLUS) + knopf('rechts', 'einzel', 'Einzeln starten', SYM_START));
+  const bild = '<div class="bildkopf' + (u.eigen ? ' ohnebild' : '') + '">' + (u.eigen ? '' : figurBild(u, 'muster figur')) + leiste + '</div>';
+  const kopf = karte(text(bild + (aus ? '<p><b>Diese Übung ist ignoriert</b> und kommt in keiner Einheit vor.</p><p><button type="button" class="neben" data-a="ignorieren" data-arg="' + sauber(id) + '">Wieder verwenden</button></p>' : '') + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
+    + (heuteLieber ? '<p><b>Heute lieber auslassen.</b> Passt nicht zu deinem Befinden oder zu deinen Einstellungen. Beim Einzelstart wird eine passende Übung gezeigt.</p>' : '')));
   const achten = u.achten.length ? ab('Darauf achten') + karte(text('<ul class="text">' + u.achten.map(x => '<li>' + sauber(x) + '</li>').join('') + '</ul>')) : '';
   const stufen = u.stufen ? ab('Drei Stufen') + karte(text(['Leicht', 'Normal', 'Schwer'].map((w, i) => '<p><b>' + w + ':</b> ' + u.stufen[i] + '</p>').join(''))) : '';
   const angaben = karte(text('<p><b>Art:</b> ' + sauber(u.artText) + '</p>'
     + (meiden ? '<p><b>Vorsicht bei Beschwerden:</b> ' + meiden + '</p>' : '')
     + (u.nach ? '<p><b>Gut nach:</b> ' + u.nach.map(n => NACH[n]).join(', ') + '</p>' : '')));
-  const knoepfe = (ignoriert(id) ? '<p><small>Diese Übung ist ignoriert und kommt in keiner Einheit vor.</small></p>'
-      : '<button type="button" class="gross" data-a="einzel" data-arg="' + sauber(id) + '">Einzeln starten</button>')
-    + ignorierKnopf(id)
-    + (u.eigen ? '<button type="button" class="neben" data-a="eigen-weg" data-arg="' + sauber(id) + '">Eigene Übung löschen</button>' : '');
-  return [u.name, u.eigen ? 'Eigene Übung' : GRUPPEN[u.g], kopf + achten + stufen + angaben + '<div class="knoepfe">' + knoepfe + '</div>'];
+  const knoepfe = u.eigen ? '<div class="knoepfe"><button type="button" class="neben" data-a="eigen-weg" data-arg="' + sauber(id) + '">Eigene Übung löschen</button></div>' : '';
+  return [u.name, u.eigen ? 'Eigene Übung' : GRUPPEN[u.g], kopf + zahnradTeil(u) + abfolge(u) + achten + stufen + angaben + knoepfe];
 }
 function einheitSeite(i) {
   const e = EINHEITEN[i];
@@ -338,7 +375,7 @@ function datenSeite() {
 }
 function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
-    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute weg; in der Erklärung kannst du sie dauerhaft ignorieren. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
+    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute weg; auf der Seite einer Übung kannst du über das Zahnrad eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; die Reihenfolge änderst du durch Ziehen an ≡. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
@@ -348,7 +385,10 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.6.0</b></p><ul><li>Farben beim Üben: weiß zum Vorbereiten, gelb für Pause und Erholen, grün beim Aktivsein.</li><li>Bei „Heute dran“ lässt das × eine Übung nur heute weg.</li><li>Übungen, die nicht passen, kannst du ignorieren; unter „Alle Übungen“ holst du sie zurück.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.9.0</b></p><ul><li>Eigene Sequenzen: Übungen zusammenstellen, durch Ziehen sortieren und oben auf „Heute“ statt des Standards wählen.</li><li>Auf dem Übungsbild: Zahnrad (eigene Werte, ignorieren), Plus (zur Sequenz) und Dreieck (einzeln starten).</li></ul>'
+    + '<p><b>Version 0.8.0</b></p><ul><li>Jede Übung zeigt ihre Abfolge; mit „Einfacher“ und „Schwieriger“ passt sie sich an.</li><li>Über das Zahnrad legst du Sätze, Zeiten, Wiederholungen, Pausen und Erholung selbst fest.</li></ul>'
+    + '<p><b>Version 0.7.0</b></p><ul><li>„Heute“ stellt jeden Tag eine andere Auswahl zusammen und berücksichtigt, was du an den Vortagen gemacht hast.</li><li>Keine Übung kommt mehr zweimal in einer Einheit vor.</li><li>Angehalten ist blau.</li></ul>'
+    + '<p><b>Version 0.6.0</b></p><ul><li>Farben beim Üben: weiß zum Vorbereiten, gelb für Pause und Erholen, grün beim Aktivsein.</li><li>Bei „Heute dran“ lässt das × eine Übung nur heute weg.</li><li>Übungen, die nicht passen, kannst du ignorieren; unter „Alle Übungen“ holst du sie zurück.</li></ul>'
     + '<p><b>Version 0.5.6</b></p><ul><li>Unter dem Kreis zeigt ein Balken alle Teile der Übung.</li><li>Beim Nackenlockern, Armkreisen und bei der Plank-Säge steht die Tätigkeit im Kreis.</li></ul>'
     + '<p><b>Version 0.5.5</b></p><ul><li>Name und Version stehen unten auf jeder Seite und auf dem Startbild.</li></ul>'
     + '<p><b>Version 0.5.4</b></p><ul><li>Finger auf das Display legen: Die Übung steht, bis du loslässt.</li><li>Die Zahl im Kreis steht höher, der Hinweis darf zweizeilig sein.</li></ul>'

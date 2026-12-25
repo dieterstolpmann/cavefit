@@ -30,6 +30,9 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
     plan: {},       // Tag 0 (Montag) bis 6 (Sonntag): { art: 'ue' | 'video', video, liste: [{ id, wert, pause, runden }] }
     eigene: [],     // { id, name, art, artText, notiz }
     befinden: { datum: '', werte: {} },
+    anpassung: {},  // je Übung: { n, saetze, vor, wert, pause, ende }
+    folgen: [],     // eigene Sequenzen: { id, name, liste: [Übungs-id] }
+    folgeWahl: '',  // Sequenz für „Heute“, leer = Standard
     stufen: {}      // Übungs-id: 0 leicht, 1 normal, 2 schwer
   });
   let daten = vorgabe();
