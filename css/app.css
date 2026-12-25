@@ -115,9 +115,20 @@ td { text-align:right; }
 .ablauf img { -webkit-user-drag:none; }
 .balken { display:flex; gap:3px; width:100%; max-width:300px; margin:0 0 .5rem; flex:none; }
 .balken i { flex-basis:0; min-width:6px; height:10px; border-radius:5px; background:var(--cover); overflow:hidden; }
-.balken i.ruhe { height:6px; align-self:center; }
-.balken u { display:block; height:100%; background:var(--glut); }
-.balken i.ruhe u { background:var(--leise); }
+.balken i.ruhe, .balken i.bereit { height:8px; align-self:center; }
+/* Farbe je Phase: --phase für Ring und Balken, der Hintergrund ist leicht getönt */
+[data-phase="bereit"], .balken .bereit { --phase:#fffdf7; }
+[data-phase="ruhe"], .balken .ruhe { --phase:#ecb52f; }
+[data-phase="aktiv"], .balken .aktiv { --phase:#4c9a5b; }
+.balken i { background:color-mix(in srgb, var(--phase) 30%, var(--cover)); }
+.balken u { display:block; height:100%; background:var(--phase); }
+.balken i.bereit { box-shadow:inset 0 0 0 1px var(--leise); }
+.ablauf[data-phase] { --boden:color-mix(in srgb, var(--phase) 17%, var(--grund)); background:var(--boden); transition:background-color .3s; }
+.ablauf[data-phase] .ring { background:conic-gradient(var(--phase) calc(var(--teil) * 1turn), var(--cover) 0); box-shadow:0 0 0 1px var(--linie); }
+.ablauf[data-phase] .ring > span { background:var(--boden); }
+.mitx { display:flex; align-items:center; gap:.3rem; }
+.mitx .zeile { flex:1; min-width:0; }
+.weg-x { flex:none; width:40px; height:40px; border-radius:50%; font-size:1.4rem; line-height:1; color:var(--leise); }
 button.ring { border:0; padding:0; color:inherit; user-select:none; touch-action:manipulation; }
 #satz { font-weight:700; font-variant-numeric:tabular-nums; }
 .ablauf-antippen { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }

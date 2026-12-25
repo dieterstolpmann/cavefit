@@ -91,6 +91,9 @@ document.addEventListener('click', e => {
     case 'frage': return gehe('hilfe');
     case 'los': return losStarten(d.quelle, d.arg);
     case 'einzel': return einzelStarten(d.arg);
+    case 'heute-weg': S().heuteWeg = { datum: heuteISO(), ids: [...heuteWeg(), d.arg] }; break;
+    case 'heute-zurueck': delete S().heuteWeg; break;
+    case 'ignorieren': E().ignoriert = ignoriert(d.arg) ? E().ignoriert.filter(x => x !== d.arg) : [...(E().ignoriert || []), d.arg]; break;
     case 'ablauf-info': return ablaufDetails(d.arg);
     case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
     case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
@@ -113,7 +116,7 @@ document.addEventListener('click', e => {
     case 'dehnnach': dehnNach = d.wert; return zeichne();
     case 'plantag': planTag = Number(d.wert); return zeichne();
     case 'planart': planEintrag(planTag).art = d.wert; break;
-    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: 'plank', wert: 30, pause: 30, runden: 2 }); break; }
+    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: ignoriert('plank') ? UEBUNGEN.find(u => !ignoriert(u.id)).id : 'plank', wert: 30, pause: 30, runden: 2 }); break; }
     case 'plan-weg': planEintrag(planTag).liste.splice(Number(d.i), 1); break;
     case 'st': plan_stellen(Number(d.i), d.feld, Number(d.d)); break;
     case 'set': if (d.feld === 'dauer') delete S().einmal; E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
@@ -293,6 +296,7 @@ function datenPruefen(text) {
     && typeof x.name === 'string' && ['zeit', 'halten', 'zaehlen'].includes(x.art))
     .map(x => ({ id: x.id, name: x.name.slice(0, 60), art: x.art, artText: String(x.artText || '').slice(0, 20), notiz: String(x.notiz || '').slice(0, 200) }));
   const bekannt = id => UEBUNGEN.some(u => u.id === id) || eigene.some(x => x.id === id);
+  if (Array.isArray(e.ignoriert)) einst.ignoriert = e.ignoriert.filter(bekannt);
 
   const verlaufPruefen = liste => verlaufKennungen((Array.isArray(liste) ? liste : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum) && zahl(x.sekunden, 0, 86400))
     .map(x => ({ id: typeof x.id === 'string' && x.id.length <= 200 ? x.id : undefined, datum: x.datum, einheit: String(x.einheit || '').slice(0, 80), sekunden: Math.round(x.sekunden),

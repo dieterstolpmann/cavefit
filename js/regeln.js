@@ -41,10 +41,14 @@ function gesperrtDurchBefinden(u) {
   const w = befindenHeute();
   return zonenVon(u.id).filter(z => w[z] === 'weh' || (w[z] === 'kater' && u.g < 4));
 }
+// Ignorierte Übungen kommen nirgends mehr vor, „heute weg“ gilt nur für heute
+const ignoriert = id => (E().ignoriert || []).includes(id);
+function heuteWeg() { const x = S().heuteWeg; return x && x.datum === heuteISO() ? x.ids : []; }
+
 // Gesperrt: Schmerz an der Stelle, Muskelkater bei Kraft- und Kreislaufübungen, oder ein Beschwerde-Haken in den Einstellungen
 function blockiert(id) {
   const u = ueber(id);
-  if (!u) return true;
+  if (!u || ignoriert(id)) return true;
   if (gesperrtDurchBefinden(u).length) return true;
   return u.meiden.some(m => E().meiden.includes(m));
 }
@@ -83,16 +87,16 @@ function ersetzen(liste) {
     if (!blockiert(x.id)) return x;
     const e = ersatz(x.id, belegt);
     belegt.push(e.id);
-    return { id: e.id, wert: vorgabe(e), pause: x.pause, runden: x.runden, statt: x.id, fest: x.fest };
-  });
+    return { id: e.id, wert: vorgabe(e), pause: x.pause, runden: x.runden, statt: ignoriert(x.id) ? '' : x.id, fest: x.fest };
+  }).filter(x => !ignoriert(x.id)); // gibt es gar keinen Ersatz, fällt die Übung weg
 }
 // Aufwärmen und Ausklingen (wenn eingeschaltet) rahmen jede Einheit ein
 function rahmen(schritte) {
   if (!E().aufwaermen) return schritte;
   return [].concat(
-    schritteVon(ersetzen([{ id: 'marschieren', wert: 60, pause: 0, runden: 1, fest: true }])[0]),
+    ersetzen([{ id: 'marschieren', wert: 60, pause: 0, runden: 1, fest: true }]).flatMap(schritteVon),
     schritte,
-    schritteVon(ersetzen([{ id: 'atmen', wert: 60, pause: 0, runden: 1, fest: true }])[0]));
+    ersetzen([{ id: 'atmen', wert: 60, pause: 0, runden: 1, fest: true }]).flatMap(schritteVon));
 }
 const dauerVon = s => s.reduce((a, b) => a + b.dur, 0);
 
@@ -121,7 +125,7 @@ function planAnpassen(tag, minuten) {
   const liste = ersetzen(S().plan[tag].liste).map(x => Object.assign({}, x));
   const ziel = minuten * 60 - (E().aufwaermen ? dauerVon(rahmen([])) : 0);
   const summe = () => dauerVon(liste.flatMap(schritteVon));
-  while (summe() > ziel) {
+  while (liste.length && summe() > ziel) {
     const groesste = liste.reduce((a, b) => (b.runden > a.runden ? b : a));
     if (groesste.runden > 1) groesste.runden--;
     else if (liste.length > 1) liste.pop();
@@ -158,8 +162,16 @@ function einzelSchritte(id) {
   return schritteVon(x);
 }
 
+// Heute weggeklickte Übungen samt Vorlauf und Pausen herausnehmen
+function ohneWeg(schritte) { const weg = heuteWeg(); return schritte.filter(s => !weg.includes(s.id)); }
+
 // Was heute ansteht: Video, Wochenplan oder die Standardeinheit zur eingestellten Dauer
 function heuteAufbau() {
+  const h = heutePlanung();
+  if (h.schritte) h.schritte = ohneWeg(h.schritte);
+  return h;
+}
+function heutePlanung() {
   const tag = heuteTagIndex(), p = S().plan[tag];
   if (p && p.art === 'video' && videoOk(p.video)) return { art: 'video', tag, link: p.video, titel: 'Dein Video für ' + WTAGE[tag], name: 'Video am ' + WTAGE[tag] };
   if (p && p.art !== 'video' && p.liste.length) return { art: 'plan', tag, schritte: einmalDauer() ? planAnpassen(tag, einmalDauer()) : planSchritte(tag), titel: 'Dein Plan für ' + WTAGE[tag], name: 'Plan am ' + WTAGE[tag] };

@@ -139,7 +139,7 @@ function ablaufStoppen() {
   if (lauf) { clearInterval(lauf.uhr); clearTimeout(lauf.schluss); }
   lauf = null;
   const el = ablaufEl();
-  if (el) { el.hidden = true; el.innerHTML = ''; }
+  if (el) { el.hidden = true; el.innerHTML = ''; delete el.dataset.phase; }
   wachLoesen();
 }
 
@@ -221,6 +221,12 @@ function anzeige() {
   if (st.seiten) hinweis = lauf.s < st.dur / 2 ? 'Erste Seite' : 'Seite wechseln';
   return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis };
 }
+// Phase für die Farbe: vorbereiten weißlich, Pause und Erholen gelblich, aktiv grün
+function phaseJetzt() {
+  const st = lauf.schritte[lauf.i];
+  if (st.typ === 'bereit') return 'bereit';
+  return st.typ === 'pause' || (st.art === 'intervall' && lauf.s % 30 >= 20) ? 'ruhe' : 'aktiv';
+}
 // Balken unter dem Kreis: alle Teile der laufenden Übung (Bereitmachen, Sätze, Pausen, bei Bedarf Seiten und Intervalle).
 // Die Breite entspricht der Dauer, gefüllt ist, was schon geschafft ist.
 function balkenTeile() {
@@ -230,23 +236,23 @@ function balkenTeile() {
   const teile = [];
   for (let j = a; j < s.length && (j === a || s[j].typ !== 'bereit'); j++) {
     const st = s[j];
-    let stuecke = [[st.dur, st.typ === 'uebung']];
+    let stuecke = [[st.dur, st.typ === 'uebung' ? 'aktiv' : st.typ === 'pause' ? 'ruhe' : 'bereit']];
     if (st.typ === 'uebung' && st.art === 'intervall') {
       stuecke = [];
       for (let t = 0; t < st.dur; t += 30) {
-        stuecke.push([Math.min(20, st.dur - t), true]);
-        if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), false]);
+        stuecke.push([Math.min(20, st.dur - t), 'aktiv']);
+        if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), 'ruhe']);
       }
-    } else if (st.typ === 'uebung' && st.seiten) stuecke = [[st.dur / 2, true], [st.dur / 2, true]];
+    } else if (st.typ === 'uebung' && st.seiten) stuecke = [[st.dur / 2, 'aktiv'], [st.dur / 2, 'aktiv']];
     // geschafft in Sekunden dieses Schritts
     let weg = j < lauf.i ? st.dur : 0;
     if (j === lauf.i) weg = st.typ === 'uebung' && st.art === 'zaehlen' ? st.dur * lauf.zahl / st.wert : lauf.s + 1;
-    stuecke.forEach(([dauer, aktiv]) => {
-      teile.push({ dauer, aktiv, voll: Math.min(1, Math.max(0, weg / dauer)) });
+    stuecke.forEach(([dauer, phase]) => {
+      teile.push({ dauer, phase, voll: Math.min(1, Math.max(0, weg / dauer)) });
       weg -= dauer;
     });
   }
-  return teile.map(t => '<i' + (t.aktiv ? '' : ' class="ruhe"') + ' style="flex-grow:' + t.dauer + '"><u style="width:' + Math.round(t.voll * 100) + '%"></u></i>').join('');
+  return teile.map(t => '<i class="' + t.phase + '" style="flex-grow:' + t.dauer + '"><u style="width:' + Math.round(t.voll * 100) + '%"></u></i>').join('');
 }
 // Wo man gerade steht: Satz und je nach Übung Wiederholungen, Sekunden, Intervall oder Atemzug
 function satzText() {
@@ -292,6 +298,7 @@ function stand() {
   haltKnopf();
   document.getElementById('satz').textContent = satzText();
   document.getElementById('balken').innerHTML = balkenTeile();
+  ablaufEl().dataset.phase = phaseJetzt();
   const zaehlPlatz = document.getElementById('ring');
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
@@ -334,10 +341,12 @@ function ablaufZeichnen() {
   const pause = document.getElementById('pausenbild');
   if (pause) pause.addEventListener('error', () => pause.remove()); // noch kein Bild: dann ohne
   haltKnopf();
+  el.dataset.phase = phaseJetzt();
 }
 
 function fertigZeigen() {
   lauf.fertig = true;
+  delete ablaufEl().dataset.phase;
   clearInterval(lauf.uhr);
   wachLoesen();
   const min = Math.max(1, Math.round(lauf.gezaehlt / 60));
