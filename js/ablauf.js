@@ -91,6 +91,39 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && lauf && !lauf.fertig) wachHalten();
 });
 
+// Anhalten, solange ein Finger auf dem Display liegt (nicht auf den Knöpfen unten und dem Schließen-Kreuz).
+// Kurzes Antippen zählt weiter als Antippen; nach längerem Halten löst das Loslassen nichts aus.
+let halteUhr = null, halteSeit = 0, ohneKlick = 0;
+function fingerWeg(e) {
+  if (e && e.touches && e.touches.length) return;
+  clearTimeout(halteUhr);
+  if (!lauf || !lauf.finger) return;
+  lauf.finger = false;
+  if (Date.now() - halteSeit > 400) ohneKlick = Date.now() + 500;
+  if (!lauf.fertig) stand();
+}
+document.addEventListener('touchstart', e => {
+  if (!lauf || lauf.fertig || !ablaufEl().contains(e.target) || e.target.closest('.unten, .zu')) return;
+  // am berührten Element selbst lauschen: so kommt das Loslassen auch an, wenn die Seite inzwischen neu gezeichnet wurde
+  e.target.addEventListener('touchend', fingerWeg, { once: true });
+  e.target.addEventListener('touchcancel', fingerWeg, { once: true });
+  if (lauf.finger) return;
+  lauf.finger = true;
+  ohneKlick = 0;
+  halteSeit = Date.now();
+  halteUhr = setTimeout(() => {
+    const h = document.getElementById('hinweis');
+    if (lauf && lauf.finger && !lauf.halt && h) h.textContent = 'Angehalten';
+  }, 250);
+}, { passive: true });
+document.addEventListener('click', e => {
+  if (Date.now() < ohneKlick && ablaufEl().contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+  ohneKlick = 0;
+}, true);
+// langes Drücken soll kein Menü öffnen
+document.addEventListener('contextmenu', e => { if (lauf && ablaufEl().contains(e.target)) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') fingerWeg(); });
+
 // Startet einen Ablauf aus Schritten. titel landet im Verlauf.
 function ablaufStarten(schritte, titel) {
   ablaufStoppen();
@@ -145,7 +178,7 @@ function zaehle(d) {
   if (lauf.zahl >= st.wert) lauf.schluss = setTimeout(() => naechste(true), 700);
 }
 function tick() {
-  if (!lauf || lauf.halt || lauf.fertig || lauf.schluss) return;
+  if (!lauf || lauf.halt || lauf.finger || lauf.fertig || lauf.schluss) return;
   const st = lauf.schritte[lauf.i];
   if (!st) return;
   if (st.typ === 'uebung' && st.art === 'zaehlen') {

@@ -325,7 +325,7 @@ function datenSeite() {
 }
 function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
-    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
+    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
@@ -335,7 +335,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.3</b></p><ul><li>Der Hinweis im Kreis ist noch größer.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.4</b></p><ul><li>Finger auf das Display legen: Die Übung steht, bis du loslässt.</li><li>Die Zahl im Kreis steht höher, der Hinweis darf zweizeilig sein.</li></ul>'
+    + '<p><b>Version 0.5.3</b></p><ul><li>Der Hinweis im Kreis ist noch größer.</li></ul>'
     + '<p><b>Version 0.5.2</b></p><ul><li>Der Hinweis („Bewegen“, „Erholen“ …) steht groß im Kreis.</li><li>Der Ring wird bis zum Ende voll.</li></ul>'
     + '<p><b>Version 0.5.1</b></p><ul><li>27 neue Übungsbilder für die Figur „Mann 1“.</li></ul>'
     + '<p><b>Version 0.5.0</b></p><ul><li>Beim Üben steht da, wo du bist, etwa „Satz 2 von 3“.</li><li>Bild oder Titel antippen: Pause und Erklärung.</li><li>Pause, Weiter und Überspringen als Symbole.</li><li>Eigene Töne für Los, Pause, Übung fertig und das Zählen; kleines Feuerwerk am Ende. Alles abschaltbar.</li><li>Die Version steht unten auf jeder Seite.</li><li>Namensfeld und „Wie geht’s dir heute?“ sind kompakter.</li></ul>'
