@@ -228,6 +228,22 @@ function phaseJetzt() {
   if (st.typ === 'bereit') return 'bereit';
   return st.typ === 'pause' || (st.art === 'intervall' && lauf.s % 30 >= 20) ? 'ruhe' : 'aktiv';
 }
+// Ein Schritt als Stücke [Sekunden, Phase]: Intervalle in Bewegen und Erholen, Seitenwechsel in zwei Hälften
+function stueckeVon(st) {
+  if (st.typ !== 'uebung') return [[st.dur, st.typ === 'pause' ? 'ruhe' : 'bereit']];
+  if (st.art === 'intervall') {
+    const stuecke = [];
+    for (let t = 0; t < st.dur; t += 30) {
+      stuecke.push([Math.min(20, st.dur - t), 'aktiv']);
+      if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), 'ruhe']);
+    }
+    return stuecke;
+  }
+  return st.seiten ? [[st.dur / 2, 'aktiv'], [st.dur / 2, 'aktiv']] : [[st.dur, 'aktiv']];
+}
+// Derselbe Balken als Überblick (alle Farben voll), für die Seite einer Übung
+const vorschauBalken = schritte => '<div class="balken" aria-hidden="true">'
+  + schritte.flatMap(stueckeVon).map(([dauer, phase]) => '<i class="' + phase + '" style="flex-grow:' + dauer + '"><u style="width:100%"></u></i>').join('') + '</div>';
 // Balken unter dem Kreis: alle Teile der laufenden Übung (Bereitmachen, Sätze, Pausen, bei Bedarf Seiten und Intervalle).
 // Die Breite entspricht der Dauer, gefüllt ist, was schon geschafft ist.
 function balkenTeile() {
@@ -237,14 +253,7 @@ function balkenTeile() {
   const teile = [];
   for (let j = a; j < s.length && (j === a || s[j].typ !== 'bereit'); j++) {
     const st = s[j];
-    let stuecke = [[st.dur, st.typ === 'uebung' ? 'aktiv' : st.typ === 'pause' ? 'ruhe' : 'bereit']];
-    if (st.typ === 'uebung' && st.art === 'intervall') {
-      stuecke = [];
-      for (let t = 0; t < st.dur; t += 30) {
-        stuecke.push([Math.min(20, st.dur - t), 'aktiv']);
-        if (st.dur - t > 20) stuecke.push([Math.min(10, st.dur - t - 20), 'ruhe']);
-      }
-    } else if (st.typ === 'uebung' && st.seiten) stuecke = [[st.dur / 2, 'aktiv'], [st.dur / 2, 'aktiv']];
+    const stuecke = stueckeVon(st);
     // geschafft in Sekunden dieses Schritts
     let weg = j < lauf.i ? st.dur : 0;
     if (j === lauf.i) weg = st.typ === 'uebung' && st.art === 'zaehlen' ? st.dur * lauf.zahl / st.wert : lauf.s + 1;

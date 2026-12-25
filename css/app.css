@@ -146,6 +146,10 @@ td { text-align:right; }
 .griff { flex:none; width:40px; height:48px; font-size:1.6rem; color:var(--leise); cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 input.folgename { width:11rem; margin:0; }
 #folgeNeu { margin:.2rem 0 .5rem; }
+.mitx.durch .zeile b, .mitx.durch .zeile small { text-decoration:line-through; }
+.mitx.durch .zeile { opacity:.5; }
+.karte > .balken, .balken:first-child { max-width:none; margin:.7rem 0 .2rem; }
+.abzeile .rund { background:var(--flaeche); }
 .mitx { display:flex; align-items:center; gap:.3rem; }
 .mitx .zeile { flex:1; min-width:0; }
 .weg-x { flex:none; width:40px; height:40px; border-radius:50%; font-size:1.4rem; line-height:1; color:var(--leise); }

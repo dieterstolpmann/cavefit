@@ -50,6 +50,7 @@ function losStarten(quelle, arg) {
     if (e) ablaufStarten(einheitSchritte(e), e.name);
     return;
   }
+  wegAlleAnwenden();
   const h = heuteAufbau();
   if (h.art === 'video') return window.open(h.link, '_blank', 'noopener');
   ablaufStarten(h.schritte, h.name);
@@ -92,14 +93,15 @@ document.addEventListener('click', e => {
     case 'frage': return gehe('hilfe');
     case 'los': return losStarten(d.quelle, d.arg);
     case 'einzel': return einzelStarten(d.arg);
-    case 'heute-weg': S().heuteWeg = { datum: heuteISO(), ids: [...heuteWeg(), d.arg] }; break;
+    case 'heute-weg': return wegFrage(d.arg);
+    case 'weg-zurueck': return wegZurueck(d.arg);
     case 'heute-zurueck': delete S().heuteWeg; break;
     case 'ignorieren': E().ignoriert = ignoriert(d.arg) ? E().ignoriert.filter(x => x !== d.arg) : [...(E().ignoriert || []), d.arg]; break;
     case 'zahnrad': {
       zahnradOffen = zahnradOffen === d.arg ? '' : d.arg;
       zeichne();
       const w = document.getElementById('werte');
-      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
     case 'folge-dazu': return folgeFenster(d.arg);
