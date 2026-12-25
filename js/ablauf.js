@@ -103,7 +103,7 @@ function ablaufStarten(schritte, titel) {
   schrittBeginnt();
 }
 function ablaufStoppen() {
-  if (lauf) clearInterval(lauf.uhr);
+  if (lauf) { clearInterval(lauf.uhr); clearTimeout(lauf.schluss); }
   lauf = null;
   const el = ablaufEl();
   if (el) { el.hidden = true; el.innerHTML = ''; }
@@ -124,6 +124,11 @@ function naechste(erledigt) {
   }
   if (erledigt) lauf.gezaehlt += st.dur;
   lauf.i++;
+  clearTimeout(lauf.schluss);
+  lauf.schluss = 0;
+  // die Uhr neu starten, damit jeder Schritt mit einer vollen Sekunde beginnt
+  clearInterval(lauf.uhr);
+  lauf.uhr = setInterval(tick, 1000);
   // Signal zum Übergang: Übung fertig, Satz vorbei (Pause) oder Los
   const nach = lauf.schritte[lauf.i];
   if (erledigt && st.typ === 'uebung' && (!nach || nach.typ === 'bereit')) klang('ende');
@@ -133,13 +138,14 @@ function naechste(erledigt) {
 }
 function zaehle(d) {
   const st = lauf.schritte[lauf.i];
-  if (!st || lauf.halt || st.art !== 'zaehlen') return;
+  if (!st || lauf.halt || lauf.schluss || st.art !== 'zaehlen') return;
   lauf.zahl = Math.max(0, lauf.zahl + d);
-  if (lauf.zahl >= st.wert) return naechste(true);
   stand();
+  // voller Ring und letzte Zahl bleiben kurz stehen
+  if (lauf.zahl >= st.wert) lauf.schluss = setTimeout(() => naechste(true), 700);
 }
 function tick() {
-  if (!lauf || lauf.halt || lauf.fertig) return;
+  if (!lauf || lauf.halt || lauf.fertig || lauf.schluss) return;
   const st = lauf.schritte[lauf.i];
   if (!st) return;
   if (st.typ === 'uebung' && st.art === 'zaehlen') {
@@ -160,8 +166,8 @@ function tick() {
 // Was gerade angezeigt wird: Zahl, Fortschritt des Rings und Hinweis
 function anzeige() {
   const st = lauf.schritte[lauf.i];
-  if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: lauf.s / st.dur, hinweis: 'Mach dich bereit' };
-  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: lauf.s / st.dur, hinweis: 'Kurz ausruhen' };
+  if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Mach dich bereit' };
+  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Kurz ausruhen' };
   if (st.art === 'zaehlen') {
     let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
@@ -169,15 +175,15 @@ function anzeige() {
   }
   if (st.art === 'intervall') {
     const x = lauf.s % 30, an = x < 20;
-    return { zahl: an ? 20 - x : 30 - x, teil: an ? x / 20 : (x - 20) / 10, hinweis: an ? 'Bewegen' : 'Erholen' };
+    return { zahl: an ? 20 - x : 30 - x, teil: an ? (x + 1) / 20 : (x - 19) / 10, hinweis: an ? 'Bewegen' : 'Erholen' };
   }
   if (st.art === 'atem') {
     const x = lauf.s % 10, ein = x < 4;
-    return { zahl: ein ? 4 - x : 10 - x, teil: ein ? x / 4 : (x - 4) / 6, hinweis: ein ? 'Einatmen' : 'Ausatmen' };
+    return { zahl: ein ? 4 - x : 10 - x, teil: ein ? (x + 1) / 4 : (x - 3) / 6, hinweis: ein ? 'Einatmen' : 'Ausatmen' };
   }
   let hinweis = st.art === 'halten' ? 'Ruhig halten' : '';
   if (st.seiten) hinweis = lauf.s < st.dur / 2 ? 'Erste Seite' : 'Seite wechseln';
-  return { zahl: st.dur - lauf.s, teil: lauf.s / st.dur, hinweis };
+  return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis };
 }
 // Wo man gerade steht: Satz und je nach Übung Wiederholungen, Sekunden, Intervall oder Atemzug
 function satzText() {
@@ -236,9 +242,10 @@ function ablaufZeichnen() {
   const name = ue ? ue.name : '';
   const zaehlen = st.typ === 'uebung' && st.art === 'zaehlen';
   const a = anzeige();
+  const innen = '<span><b id="rest">' + a.zahl + '</b><small id="hinweis" aria-live="polite">' + a.hinweis + '</small></span>';
   const kreis = zaehlen
-    ? '<button type="button" class="ring" id="ring" data-a="tipp" aria-label="Wiederholung zählen" style="--teil:' + Math.min(1, a.teil) + '"><span id="rest">' + a.zahl + '</span></button>'
-    : '<div class="ring" id="ring" style="--teil:' + Math.min(1, a.teil) + '"><span id="rest">' + a.zahl + '</span></div>';
+    ? '<button type="button" class="ring" id="ring" data-a="tipp" aria-label="Wiederholung zählen" style="--teil:' + Math.min(1, a.teil) + '">' + innen + '</button>'
+    : '<div class="ring" id="ring" style="--teil:' + Math.min(1, a.teil) + '">' + innen + '</div>';
   const kopfText = k ? 'Übung ' + k + ' von ' + K : '';
   let titel = name;
   if (bereit) titel = 'Gleich: ' + name;
@@ -248,10 +255,10 @@ function ablaufZeichnen() {
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
     + '<div class="ablauf-mitte">'
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
+    + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + E().figur + '.jpg" alt="">' : '')
     + kreis
     + '<h2>' + (ue ? '<button type="button" class="ablauf-antippen"' + details + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
     + '<p id="satz">' + satzText() + '</p>'
-    + '<p id="hinweis" aria-live="polite">' + a.hinweis + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
     + '</div>'
     + '<div class="unten">'
@@ -259,6 +266,8 @@ function ablaufZeichnen() {
     + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'
     + '<button type="button" class="neben symbol" data-a="ueberspringen" aria-label="Überspringen" title="Überspringen">' + SYM_UEBERSPRINGEN + '</button></div>'
     + '</div>';
+  const pause = document.getElementById('pausenbild');
+  if (pause) pause.addEventListener('error', () => pause.remove()); // noch kein Bild: dann ohne
   haltKnopf();
 }
 

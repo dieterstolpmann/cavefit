@@ -335,7 +335,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.1</b></p><ul><li>27 neue Übungsbilder für die Figur „Mann 1“.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.2</b></p><ul><li>Der Hinweis („Bewegen“, „Erholen“ …) steht groß im Kreis.</li><li>Der Ring wird bis zum Ende voll.</li></ul>'
+    + '<p><b>Version 0.5.1</b></p><ul><li>27 neue Übungsbilder für die Figur „Mann 1“.</li></ul>'
     + '<p><b>Version 0.5.0</b></p><ul><li>Beim Üben steht da, wo du bist, etwa „Satz 2 von 3“.</li><li>Bild oder Titel antippen: Pause und Erklärung.</li><li>Pause, Weiter und Überspringen als Symbole.</li><li>Eigene Töne für Los, Pause, Übung fertig und das Zählen; kleines Feuerwerk am Ende. Alles abschaltbar.</li><li>Die Version steht unten auf jeder Seite.</li><li>Namensfeld und „Wie geht’s dir heute?“ sind kompakter.</li></ul>'
     + '<p><b>Version 0.4.1</b></p><ul><li>„Befinden“ steht jetzt ganz oben auf der Startseite.</li></ul>'
     + '<p><b>Version 0.4.0</b></p><ul><li>„Heute dran“ mit Vorschaubildern; antippen zeigt die Erklärung.</li><li>Dauer frei einstellbar, auch nur für heute.</li></ul>'

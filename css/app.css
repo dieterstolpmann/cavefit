@@ -108,7 +108,9 @@ td { text-align:right; }
 .ablauf-bild { width:min(50vw,200px,26vh); margin:0 0 .4rem; }
 .ring { --teil:0; width:min(62vw,240px,34vh); aspect-ratio:1; border-radius:50%; margin:.4rem 0 .8rem; display:grid; place-items:center; flex:none;
   background:conic-gradient(var(--glut) calc(var(--teil) * 1turn), var(--cover) 0); }
-.ring span { width:84%; aspect-ratio:1; border-radius:50%; background:var(--grund); display:grid; place-items:center; font-size:3.4rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.ring span { width:84%; aspect-ratio:1; border-radius:50%; background:var(--grund); display:grid; place-content:center; justify-items:center; font-size:3.4rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.ring b { line-height:1; }
+.ring small { font-size:1.1rem; line-height:1.2; font-weight:700; color:var(--akzent); padding:0 .6rem; }
 button.ring { border:0; padding:0; color:inherit; user-select:none; touch-action:manipulation; }
 #satz { font-weight:700; font-variant-numeric:tabular-nums; }
 .ablauf-antippen { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }
