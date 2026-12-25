@@ -1,5 +1,5 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-002';
+const LAGER = 'cavefit-003';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
   'css/geruest.css', 'css/app.css',
   'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/app.js', 'js/splash.js',
@@ -8,6 +8,7 @@ const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICE
   // BILDER-ANFANG (scripts/bilder_uebernehmen.py schreibt diese Liste neu)
   'img/uebungen/armkreisen-frau.jpg',
   'img/uebungen/ausfallschritt-frau.jpg',
+  'img/uebungen/baum-frau.jpg',
   'img/uebungen/beinheben-frau.jpg',
   'img/uebungen/beinheben-seit-frau.jpg',
   'img/uebungen/boxen-frau.jpg',
@@ -15,15 +16,18 @@ const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICE
   'img/uebungen/crunch-frau.jpg',
   'img/uebungen/dips-frau.jpg',
   'img/uebungen/hampelmann-frau.jpg',
+  'img/uebungen/hund-frau.jpg',
   'img/uebungen/kaefer-frau.jpg',
   'img/uebungen/katze-frau.jpg',
   'img/uebungen/katze-mann.jpg',
+  'img/uebungen/kind-frau.jpg',
   'img/uebungen/kniebeuge-frau.jpg',
   'img/uebungen/kniebeuge-frau2.jpg',
   'img/uebungen/kniebeuge-mann.jpg',
   'img/uebungen/kniebeuge-mann2.jpg',
   'img/uebungen/liegestuetz-frau.jpg',
   'img/uebungen/marschieren-frau.jpg',
+  'img/uebungen/nacken-frau.jpg',
   'img/uebungen/plank-frau.jpg',
   'img/uebungen/plank-saege-frau.jpg',
   'img/uebungen/seitstuetz-frau.jpg',
