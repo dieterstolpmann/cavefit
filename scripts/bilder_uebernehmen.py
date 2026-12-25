@@ -4,6 +4,7 @@
 # Übernommen werden nur Dateien mit Namensmuster <id>-<figur>.jpg (figur: frau, mann, frau2, mann2).
 # Danach steht in sw.js die neue Bildliste, und die Version des Offline-Speichers wird erhöht.
 # Die Quelle wird nur gelesen; vorhandene Bilder im Projekt werden nicht gelöscht.
+import hashlib
 import re
 import shutil
 import sys
@@ -29,7 +30,7 @@ def main():
     neu = 0
     for datei in sorted(quelle.iterdir()):
         if datei.is_file() and MUSTER.match(datei.name):
-            if not (ziel / datei.name).exists() or (ziel / datei.name).stat().st_size != datei.stat().st_size:
+            if not (ziel / datei.name).exists() or (ziel / datei.name).read_bytes() != datei.read_bytes():
                 shutil.copy2(datei, ziel / datei.name)
                 neu += 1
                 print('übernommen: ' + datei.name)
@@ -39,7 +40,7 @@ def main():
     text = sw.read_text(encoding='utf-8')
     if MARKE_ANFANG not in text or MARKE_ENDE not in text:
         sys.exit('In sw.js fehlen die Markierungen für die Bildliste.')
-    zeilen = ''.join("  'img/uebungen/" + b + "',\n" for b in bilder)
+    zeilen = ''.join("  '%s': '%s',\n" % (b, hashlib.md5((ziel / b).read_bytes()).hexdigest()[:8]) for b in bilder)
     vorher, rest = text.split(MARKE_ANFANG, 1)
     _, nachher = rest.split(MARKE_ENDE, 1)
     text = vorher + MARKE_ANFANG + ' (scripts/bilder_uebernehmen.py schreibt diese Liste neu)\n' + zeilen + '  ' + MARKE_ENDE + nachher

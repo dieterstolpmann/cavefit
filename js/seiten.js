@@ -298,7 +298,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.2.0</b></p><ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.3.0</b></p><ul><li>Die Zurück-Geste führt eine Seite zurück, statt die App zu schließen.</li><li>Updates laden nur noch neue Bilder.</li></ul>'
+    + '<p><b>Version 0.2.0</b></p><ul>'
     + '<li>Beim ersten Start fragt die App nach deinem Namen und spricht dich damit an passenden Stellen an. Überspringen ist möglich; Ändern und Löschen geht im Menü.</li>'
     + '<li>Fortschritt: Statistik zurücksetzen, mit Sicherheitsabfrage. Der alte Stand bleibt auf dem Gerät und lässt sich wiederherstellen.</li>'
     + '<li>Daten sichern und laden enthalten jetzt Name und die aufbewahrte Statistik.</li></ul>'
