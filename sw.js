@@ -1,5 +1,5 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-004';
+const LAGER = 'cavefit-005';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
   'css/geruest.css', 'css/app.css',
   'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/app.js', 'js/splash.js',
@@ -7,6 +7,7 @@ const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICE
   'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png',
   // BILDER-ANFANG (scripts/bilder_uebernehmen.py schreibt diese Liste neu)
   'img/uebungen/armkreisen-frau.jpg',
+  'img/uebungen/atmen-frau.jpg',
   'img/uebungen/ausfallschritt-frau.jpg',
   'img/uebungen/baum-frau.jpg',
   'img/uebungen/beinheben-frau.jpg',
@@ -14,6 +15,14 @@ const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICE
   'img/uebungen/boxen-frau.jpg',
   'img/uebungen/bruecke-frau.jpg',
   'img/uebungen/crunch-frau.jpg',
+  'img/uebungen/dehn-brust-frau.jpg',
+  'img/uebungen/dehn-hinten-frau.jpg',
+  'img/uebungen/dehn-huefte-frau.jpg',
+  'img/uebungen/dehn-ruecken-frau.jpg',
+  'img/uebungen/dehn-schulter-frau.jpg',
+  'img/uebungen/dehn-seite-frau.jpg',
+  'img/uebungen/dehn-vorne-frau.jpg',
+  'img/uebungen/dehn-waden-frau.jpg',
   'img/uebungen/dips-frau.jpg',
   'img/uebungen/hampelmann-frau.jpg',
   'img/uebungen/hund-frau.jpg',
