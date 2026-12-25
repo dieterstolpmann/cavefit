@@ -200,8 +200,8 @@ function planSeite() {
 function befindenSeite() {
   const w = befindenHeute();
   return ['Wie geht’s dir heute?', 'Gilt nur für heute',
-    karte(text('<p>Tippe an, wo du Muskelkater hast oder wo etwas weh tut. Die Übungsauswahl passt sich an: Schmerz lässt die Stelle aus, Muskelkater nur Kraft- und Kreislaufübungen.</p>'))
-    + karte(Object.entries(ZONEN).map(([z, n]) => '<div class="breit"><div class="k"><span class="m"><b>' + n + '</b></span></div>'
+    karte(text('<p>Tippe an, wo etwas ist. Schmerz lässt die Stelle aus, Muskelkater nur bei Kraft und Kreislauf.</p>'))
+    + karte(Object.entries(ZONEN).map(([z, n]) => '<div class="koerper"><b>' + n + '</b>'
       + knopfReihe('zone', z, [['', 'Gut'], ['kater', 'Muskelkater'], ['weh', 'Tut weh']], w[z] || '') + '</div>').join(''))
     + karte(text('<p><small>Bei starken oder anhaltenden Schmerzen, Schwellung oder nach einem Sturz: nicht üben, sondern ärztlich fragen.</small></p>'))];
 }
@@ -285,10 +285,10 @@ function menueSeite() {
   const darst = knopfReihe('darstellung', '', [['standard', 'Standard'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], Geruest.darstellung());
   return ['Menü', 'Einstellungen, Hilfe und Infos',
     karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Aktiv, beweglich, entspannt – direkt zu Hause.</small></span></div>')
-    + ab('Dein Name') + karte('<form id="nameForm" class="text"><p><label>Dein Name<input class="eingabe" name="name" maxlength="30" value="' + sauber(nameVon())
-      + '" placeholder="Vorname"></label></p><button type="submit" class="neben">Speichern</button>'
-      + (nameVon() ? '<button type="button" class="neben" data-a="name-weg">Name löschen</button>' : '')
-      + '<p><small>Bleibt nur auf diesem Gerät. Die App nutzt ihn an passenden Stellen.</small></p></form>')
+    + ab('Dein Name') + karte('<form id="nameForm" class="text"><div class="namezeile"><input class="eingabe" name="name" maxlength="30" value="' + sauber(nameVon())
+      + '" placeholder="Vorname" aria-label="Dein Name"><button type="submit" class="neben">Speichern</button>'
+      + (nameVon() ? '<button type="button" class="rund" data-a="name-weg" aria-label="Name löschen" title="Name löschen">×</button>' : '')
+      + '</div><p><small>Bleibt nur auf diesem Gerät.</small></p></form>')
     + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit')
       + '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>')
     + ab('Einstellungen') + karte(figuren
@@ -299,7 +299,12 @@ function menueSeite() {
       + auswahl('Pause zwischen Übungen', 'Zeit zum Umstellen', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Wiederholungen zählen', 'Wie bei Kniebeugen und Ähnlichem', 'set', 'zaehlweise', [['tippen', 'Tippen'], ['takt', 'Takt']])
       + schalter('aufwaermen', 'Aufwärmen und Ausklingen', 'In jeder Einheit, zählt zur Übungszeit')
-      + schalter('ton', 'Signalton', 'Am Ende jeder Übung')
+      + schalter('ton', 'Töne', 'Alle Signale ein oder aus')
+      + schalter('tonLos', 'Ton „Los“', 'Die Pause ist vorbei, weiter geht’s')
+      + schalter('tonPause', 'Ton „Pause“', 'Ein Satz ist geschafft')
+      + schalter('tonEnde', 'Ton „Übung fertig“', 'Am Ende jeder Übung')
+      + schalter('tonZaehl', 'Plong beim Zählen', 'Wenn im Takt gezählt wird')
+      + schalter('feuerwerk', 'Feuerwerk', 'Am Ende einer Einheit')
       + schalter('wach', 'Bildschirm anlassen', 'Während einer Einheit')
       + schalter('startbild', 'Startbild zeigen', 'Beim Öffnen der App')
       + rueck)
@@ -320,7 +325,7 @@ function datenSeite() {
 }
 function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
-    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit anhalten, eine Übung überspringen oder die Einheit abbrechen.'],
+    ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
@@ -330,7 +335,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.4.1</b></p><ul><li>„Befinden“ steht jetzt ganz oben auf der Startseite.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.5.0</b></p><ul><li>Beim Üben steht da, wo du bist, etwa „Satz 2 von 3“.</li><li>Bild oder Titel antippen: Pause und Erklärung.</li><li>Pause, Weiter und Überspringen als Symbole.</li><li>Eigene Töne für Los, Pause, Übung fertig und das Zählen; kleines Feuerwerk am Ende. Alles abschaltbar.</li><li>Die Version steht unten auf jeder Seite.</li><li>Namensfeld und „Wie geht’s dir heute?“ sind kompakter.</li></ul>'
+    + '<p><b>Version 0.4.1</b></p><ul><li>„Befinden“ steht jetzt ganz oben auf der Startseite.</li></ul>'
     + '<p><b>Version 0.4.0</b></p><ul><li>„Heute dran“ mit Vorschaubildern; antippen zeigt die Erklärung.</li><li>Dauer frei einstellbar, auch nur für heute.</li></ul>'
     + '<p><b>Version 0.3.0</b></p><ul><li>Die Zurück-Geste führt eine Seite zurück, statt die App zu schließen.</li><li>Updates laden nur noch neue Bilder.</li></ul>'
     + '<p><b>Version 0.2.0</b></p><ul>'

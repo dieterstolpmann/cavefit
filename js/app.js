@@ -30,7 +30,7 @@ function zeichne() {
   const [titel, unter, html] = SEITEN[ort.seite](ort.arg);
   document.getElementById('titel').textContent = titel;
   document.getElementById('unter').textContent = unter || '';
-  document.getElementById('inhalt').innerHTML = html;
+  document.getElementById('inhalt').innerHTML = html + (ort.seite === 'menue' ? '' : fuss('Version ' + MARKE.version)); // das Menü hat seine eigene Fußzeile
   const unterseite = !HAUPT.includes(ort.seite);
   const frage = document.getElementById('frage');
   frage.dataset.a = unterseite ? 'zurueck' : 'frage';
@@ -91,6 +91,7 @@ document.addEventListener('click', e => {
     case 'frage': return gehe('hilfe');
     case 'los': return losStarten(d.quelle, d.arg);
     case 'einzel': return einzelStarten(d.arg);
+    case 'ablauf-info': return ablaufDetails(d.arg);
     case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
     case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
     case 'fertig': if (lauf && !lauf.fertig) naechste(true); return;
@@ -140,7 +141,14 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.matches('input[data-key]')) { E()[t.dataset.key] = t.checked; store.sichern(); return; }
+  if (t.matches('input[data-key]')) {
+    E()[t.dataset.key] = t.checked;
+    store.sichern();
+    // Beim Einschalten eines Tons gleich vorspielen
+    const k = Object.keys(KLAENGE).find(n => KLAENGE[n].e === t.dataset.key);
+    if (k && t.checked) klang(k);
+    return;
+  }
   if (t.matches('select[data-plan-ue]')) {
     const x = planEintrag(planTag).liste[Number(t.dataset.planUe)];
     if (x) { x.id = t.value; x.wert = vorgabe(ueber(t.value)); }
@@ -277,7 +285,7 @@ function datenPruefen(text) {
   if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
-  ['aufwaermen', 'ton', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
+  ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
   if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
   if (Array.isArray(e.meiden)) einst.meiden = e.meiden.filter(m => Object.keys(BESCHWERDEN).includes(m));
 

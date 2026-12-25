@@ -110,6 +110,11 @@ td { text-align:right; }
   background:conic-gradient(var(--glut) calc(var(--teil) * 1turn), var(--cover) 0); }
 .ring span { width:84%; aspect-ratio:1; border-radius:50%; background:var(--grund); display:grid; place-items:center; font-size:3.4rem; font-weight:800; font-variant-numeric:tabular-nums; }
 button.ring { border:0; padding:0; color:inherit; user-select:none; touch-action:manipulation; }
+#satz { font-weight:700; font-variant-numeric:tabular-nums; }
+.ablauf-antippen { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }
+h2 .ablauf-antippen { text-decoration:underline dotted; text-underline-offset:.25em; }
+.ablauf .symbol { display:flex; justify-content:center; align-items:center; min-height:56px; }
+.feuerwerk { position:fixed; inset:0; width:100%; height:100%; z-index:50; pointer-events:none; }
 #hinweis { font-weight:700; color:var(--akzent); min-height:1.4em; }
 .ablauf-wahl { width:100%; max-width:420px; margin:.4rem 0 .8rem; }
 .ablauf-wahl button { padding:.7rem .3rem; font-size:.95rem; }
@@ -141,6 +146,14 @@ dialog.namen .eingabe { width:100%; }
 .abzeile { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin:.7rem 0 .3rem; }
 .abzeile .ab { margin:0 .3rem; }
 .abzeile .eingabe { width:auto; margin:0; }
+.namezeile { display:flex; align-items:center; gap:.5rem; margin-bottom:.3rem; }
+.namezeile .eingabe { flex:1; min-width:0; margin:0; }
+.namezeile .neben { width:auto; margin:0; padding:0 1rem; }
+.namezeile .rund { flex:none; }
+.koerper { display:flex; align-items:center; gap:.4rem; padding:.3rem 0; }
+.koerper b { width:6.4rem; flex:none; font-weight:600; font-size:.9rem; line-height:1.2; }
+.koerper .wahl { flex:1; min-width:0; }
+.koerper .wahl button { flex:1 1 auto; font-size:.8rem; padding:.35rem .25rem; }
 input.eingabe.kurz { width:5rem; flex:none; margin:0; text-align:center; }
 dialog.info { max-height:88vh; overflow-y:auto; }
 dialog.info .figur { display:block; width:100%; height:auto; border-radius:10px; }

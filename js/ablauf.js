@@ -5,16 +5,79 @@ let wachSperre = null;
 
 function ablaufEl() { return document.getElementById('ablauf'); }
 
-function piep() {
-  if (!E().ton) return;
+// Töne: jedes Signal klingt anders. [Frequenz in Hz, Beginn in s, Dauer in s], Wellenform
+const KLAENGE = {
+  los: { e: 'tonLos', w: 'sine', t: [[660, 0, .1], [990, .11, .18]] },
+  pause: { e: 'tonPause', w: 'sine', t: [[660, 0, .12], [440, .13, .22]] },
+  ende: { e: 'tonEnde', w: 'sine', t: [[523, 0, .12], [659, .12, .12], [784, .24, .3]] },
+  zaehl: { e: 'tonZaehl', w: 'triangle', t: [[330, 0, .14]] }
+};
+let tonFrei = 0; // ab wann der nächste Ton beginnen darf, damit sich Signale nicht überlagern
+// Muss einmal aus einem Antippen heraus aufgerufen werden, sonst bleibt der Browser stumm.
+function tonAn() {
   try {
     tonKontext = tonKontext || new (window.AudioContext || window.webkitAudioContext)();
-    const o = tonKontext.createOscillator(), g = tonKontext.createGain();
-    o.frequency.value = 660; g.gain.value = 0.12;
-    o.connect(g); g.connect(tonKontext.destination);
-    o.start(); o.stop(tonKontext.currentTime + 0.18);
+    if (tonKontext.state === 'suspended') tonKontext.resume();
+  } catch (e) { tonKontext = null; /* ohne Ton weiter */ }
+}
+function klang(name) {
+  const k = KLAENGE[name];
+  if (!E().ton || !E()[k.e]) return;
+  tonAn();
+  if (!tonKontext) return;
+  try {
+    const ab = Math.max(tonKontext.currentTime, tonFrei);
+    k.t.forEach(([hz, start, dauer]) => {
+      const o = tonKontext.createOscillator(), g = tonKontext.createGain(), t = ab + start;
+      o.type = k.w;
+      o.frequency.value = hz;
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(.16, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dauer);
+      o.connect(g); g.connect(tonKontext.destination);
+      o.start(t); o.stop(t + dauer + .02);
+      tonFrei = Math.max(tonFrei, t + dauer + .05);
+    });
   } catch (e) { /* ohne Ton weiter */ }
 }
+
+// Dezentes Feuerwerk über dem Abschlussbild, etwa drei Sekunden
+function feuerwerk() {
+  if (!E().feuerwerk || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('canvas');
+  c.className = 'feuerwerk';
+  c.setAttribute('aria-hidden', 'true');
+  const b = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
+  c.width = b * d; c.height = h * d;
+  document.body.appendChild(c);
+  const x = c.getContext('2d');
+  x.scale(d, d);
+  const farben = ['#e8743b', '#f2b134', '#5aa9a0', '#c85c8e'];
+  const funken = [];
+  [[.28, .24, 0], [.72, .18, 450], [.5, .34, 950], [.2, .42, 1400], [.8, .38, 1700]].forEach(([px, py, warten], n) => {
+    for (let i = 0; i < 28; i++) {
+      const w = i / 28 * Math.PI * 2, v = 40 + Math.random() * 60;
+      funken.push({ x: px * b, y: py * h, vx: Math.cos(w) * v, vy: Math.sin(w) * v, warten, farbe: farben[n % farben.length] });
+    }
+  });
+  const beginn = performance.now();
+  (function bild(jetzt) {
+    const ms = jetzt - beginn;
+    x.clearRect(0, 0, b, h);
+    funken.forEach(f => {
+      const t = (ms - f.warten) / 1000;
+      if (t < 0 || t > 1.3) return;
+      x.globalAlpha = .9 * (1 - t / 1.3);
+      x.fillStyle = f.farbe;
+      x.beginPath();
+      x.arc(f.x + f.vx * t, f.y + f.vy * t + 35 * t * t, 2.8, 0, Math.PI * 2);
+      x.fill();
+    });
+    if (ms < 3100 && lauf && lauf.fertig) requestAnimationFrame(bild);
+    else c.remove();
+  })(beginn);
+}
+
 // Bildschirm anlassen, solange der Ablauf läuft (wenn der Browser das kann)
 async function wachHalten() {
   if (!E().wach || !('wakeLock' in navigator)) return;
@@ -34,6 +97,7 @@ function ablaufStarten(schritte, titel) {
   if (!schritte.length) return;
   lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, stimmung: '', urteil: '' };
   lauf.uhr = setInterval(tick, 1000);
+  tonAn();
   ablaufEl().hidden = false;
   wachHalten();
   schrittBeginnt();
@@ -48,8 +112,7 @@ function ablaufStoppen() {
 
 function schrittBeginnt() {
   lauf.s = 0; lauf.zahl = 0;
-  if (lauf.i >= lauf.schritte.length) return fertigZeigen();
-  piep();
+  if (lauf.i >= lauf.schritte.length) { fertigZeigen(); if (lauf.gezaehlt > 0) feuerwerk(); return; }
   ablaufZeichnen();
 }
 // Ein Schritt ist vorbei. erledigt = false heißt überspringen (zählt nicht).
@@ -61,6 +124,11 @@ function naechste(erledigt) {
   }
   if (erledigt) lauf.gezaehlt += st.dur;
   lauf.i++;
+  // Signal zum Übergang: Übung fertig, Satz vorbei (Pause) oder Los
+  const nach = lauf.schritte[lauf.i];
+  if (erledigt && st.typ === 'uebung' && (!nach || nach.typ === 'bereit')) klang('ende');
+  if (nach && nach.typ === 'pause') klang('pause');
+  if (nach && nach.typ === 'uebung') klang('los');
   schrittBeginnt();
 }
 function zaehle(d) {
@@ -76,12 +144,15 @@ function tick() {
   if (!st) return;
   if (st.typ === 'uebung' && st.art === 'zaehlen') {
     // Takt: alle 3 Sekunden eine Wiederholung zählen
-    if (E().zaehlweise === 'takt') { lauf.s++; if (lauf.s % 3 === 0) { piep(); zaehle(1); } }
+    if (E().zaehlweise === 'takt') { lauf.s++; if (lauf.s % 3 === 0) { klang('zaehl'); zaehle(1); } }
     return;
   }
   lauf.s++;
-  if (st.typ === 'uebung' && st.art === 'intervall' && (lauf.s % 30 === 0 || lauf.s % 30 === 20)) piep();
-  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) piep();
+  if (st.typ === 'uebung' && st.art === 'intervall' && lauf.s < st.dur) {
+    if (lauf.s % 30 === 20) klang('pause');
+    if (lauf.s % 30 === 0) klang('los');
+  }
+  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) klang('los');
   if (lauf.s >= st.dur) return naechste(true);
   stand();
 }
@@ -94,7 +165,7 @@ function anzeige() {
   if (st.art === 'zaehlen') {
     let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
-    return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis: 'von ' + st.wert + ' · ' + hinweis };
+    return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
   }
   if (st.art === 'intervall') {
     const x = lauf.s % 30, an = x < 20;
@@ -108,6 +179,39 @@ function anzeige() {
   if (st.seiten) hinweis = lauf.s < st.dur / 2 ? 'Erste Seite' : 'Seite wechseln';
   return { zahl: st.dur - lauf.s, teil: lauf.s / st.dur, hinweis };
 }
+// Wo man gerade steht: Satz und je nach Übung Wiederholungen, Sekunden, Intervall oder Atemzug
+function satzText() {
+  let st = lauf.schritte[lauf.i];
+  const laeuft = st.typ === 'uebung';
+  if (!laeuft) st = lauf.schritte.slice(lauf.i).find(s => s.typ === 'uebung');
+  if (!st) return '';
+  const von = (x, y) => (laeuft ? x + ' von ' + y : y);
+  let menge;
+  if (st.art === 'zaehlen') menge = von(lauf.zahl, st.wert) + ' Wiederholungen';
+  else if (st.art === 'intervall') { const y = Math.ceil(st.dur / 30); menge = laeuft ? 'Intervall ' + von(Math.min(y, Math.floor(lauf.s / 30) + 1), y) : y + (y === 1 ? ' Intervall' : ' Intervalle'); }
+  else if (st.art === 'atem') { const y = Math.ceil(st.dur / 10); menge = laeuft ? 'Atemzug ' + von(Math.min(y, Math.floor(lauf.s / 10) + 1), y) : y + ' Atemzüge'; }
+  else menge = von(lauf.s, st.wert) + ' Sekunden';
+  return (st.n > 1 ? 'Satz ' + st.nr + ' von ' + st.n + ' · ' : '') + menge;
+}
+const ablaufSymbol = pfad => '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="' + pfad + '"/></svg>';
+const SYM_PAUSE = ablaufSymbol('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
+const SYM_WEITER = ablaufSymbol('M8 5l11 7-11 7z');
+const SYM_UEBERSPRINGEN = ablaufSymbol('M5 5l10 7-10 7zM16.5 5H19v14h-2.5z');
+function haltKnopf() {
+  const b = document.getElementById('halt');
+  if (!b) return;
+  const name = lauf.halt ? 'Weiter' : 'Pause';
+  b.innerHTML = lauf.halt ? SYM_WEITER : SYM_PAUSE;
+  b.setAttribute('aria-label', name);
+  b.title = name;
+}
+// Bild oder Titel angetippt: anhalten und die Erklärung zeigen. Weiter geht es mit dem Weiter-Knopf.
+function ablaufDetails(id) {
+  if (!lauf || lauf.fertig) return;
+  lauf.halt = true;
+  haltKnopf();
+  uebungFenster(id);
+}
 // Nur Zahl, Ring und Hinweis aktualisieren, damit die Knöpfe beim Tippen stehen bleiben
 function stand() {
   const st = lauf.schritte[lauf.i], a = anzeige();
@@ -116,8 +220,8 @@ function stand() {
   rest.textContent = a.zahl;
   document.getElementById('ring').style.setProperty('--teil', Math.min(1, Math.max(0, a.teil)));
   document.getElementById('hinweis').textContent = a.hinweis;
-  const halt = document.getElementById('halt');
-  if (halt) halt.textContent = lauf.halt ? 'Weiter' : 'Anhalten';
+  haltKnopf();
+  document.getElementById('satz').textContent = satzText();
   const zaehlPlatz = document.getElementById('ring');
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
@@ -135,24 +239,27 @@ function ablaufZeichnen() {
   const kreis = zaehlen
     ? '<button type="button" class="ring" id="ring" data-a="tipp" aria-label="Wiederholung zählen" style="--teil:' + Math.min(1, a.teil) + '"><span id="rest">' + a.zahl + '</span></button>'
     : '<div class="ring" id="ring" style="--teil:' + Math.min(1, a.teil) + '"><span id="rest">' + a.zahl + '</span></div>';
-  const kopfText = k ? 'Übung ' + k + ' von ' + K + (st.typ === 'uebung' && st.n > 1 ? ' · Durchgang ' + st.nr + ' von ' + st.n : '') : '';
+  const kopfText = k ? 'Übung ' + k + ' von ' + K : '';
   let titel = name;
   if (bereit) titel = 'Gleich: ' + name;
   if (st.typ === 'pause') titel = 'Pause';
+  const details = ue ? ' data-a="ablauf-info" data-arg="' + sauber(ue.id) + '" aria-haspopup="dialog"' : '';
   el.innerHTML = '<div class="ablauf-kopf"><span>' + kopfText + '</span>'
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
     + '<div class="ablauf-mitte">'
-    + (zeigeBild ? figurBild(ue, 'muster figur ablauf-bild') : '')
+    + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
     + kreis
-    + '<h2>' + titel + '</h2>'
+    + '<h2>' + (ue ? '<button type="button" class="ablauf-antippen"' + details + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
+    + '<p id="satz">' + satzText() + '</p>'
     + '<p id="hinweis" aria-live="polite">' + a.hinweis + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
     + '</div>'
     + '<div class="unten">'
     + (zaehlen ? '<div class="reihe"><button type="button" class="neben" data-a="minus">−1</button><button type="button" class="neben" data-a="fertig">Fertig</button></div>' : '')
-    + '<div class="reihe"><button type="button" class="neben" id="halt" data-a="halt">' + (lauf.halt ? 'Weiter' : 'Anhalten') + '</button>'
-    + '<button type="button" class="neben" data-a="ueberspringen">Überspringen</button></div>'
+    + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'
+    + '<button type="button" class="neben symbol" data-a="ueberspringen" aria-label="Überspringen" title="Überspringen">' + SYM_UEBERSPRINGEN + '</button></div>'
     + '</div>';
+  haltKnopf();
 }
 
 function fertigZeigen() {
