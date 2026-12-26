@@ -243,7 +243,7 @@ function tick() {
     return;
   }
   lauf.s++;
-  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) { klang('los'); ansage('Seite wechseln'); }
+  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.dur / 2)) { klang('los'); ansage('Seite wechseln'); }
   if (lauf.s >= st.dur) return naechste(true);
   stand();
 }
@@ -268,7 +268,7 @@ function anzeige() {
     return { zahl: ein ? 4 - x : 10 - x, teil: ein ? (x + 1) / 4 : (x - 3) / 6, hinweis: ein ? 'Einatmen' : 'Ausatmen' };
   }
   let hinweis = st.art === 'halten' ? 'Ruhig halten' : TAETIGKEIT[st.id] || 'Bewegen';
-  if (st.seiten) hinweis = lauf.s < st.dur / 2 ? 'Erste Seite' : 'Seite wechseln';
+  if (st.seiten) hinweis = lauf.s < Math.floor(st.dur / 2) ? 'Erste Seite' : 'Seite wechseln';
   return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis };
 }
 // Phase für die Farbe: vorbereiten weißlich, Pause und Erholen gelblich, aktiv grün
@@ -340,7 +340,7 @@ function ablaufDetails(id) {
   uebungFenster(id);
 }
 // Bei Übungen mit Seitenwechsel: ist die zweite Seite dran? Dann wird das Bild gespiegelt.
-const zweiteSeite = st => st.typ === 'uebung' && !!st.seiten && (st.art === 'zaehlen' ? lauf.zahl >= st.wert / 2 : lauf.s >= st.dur / 2);
+const zweiteSeite = st => st.typ === 'uebung' && !!st.seiten && (st.art === 'zaehlen' ? lauf.zahl >= st.wert / 2 : lauf.s >= Math.floor(st.dur / 2));
 // Atemübungen: Farbe und Kreis folgen dem Atem (4 Sekunden ein, 6 aus)
 function atemStand() {
   const st = lauf && lauf.schritte[lauf.i], el = ablaufEl();

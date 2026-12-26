@@ -73,7 +73,7 @@ function wegBild(punkte) {
 // Kurzfassung eines Eintrags: Zeit, Strecke, Schnitt
 function tourKurz(e) {
   const t = e.tour, min = Math.max(1, Math.round(e.sekunden / 60));
-  return minText(min) + (t.km ? ' · ' + kmText(t.km) + ' · ' + (t.km / (e.sekunden / 3600)).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km/h' : '') + (t.hm ? ' · ' + t.hm + ' Höhenmeter' : '');
+  return minText(min) + (t.km ? ' · ' + kmText(t.km) : '') + (t.km && e.sekunden >= 60 ? ' · ' + (t.km / (e.sekunden / 3600)).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km/h' : '') + (t.hm ? ' · ' + t.hm + ' Höhenmeter' : '');
 }
 const tourEintraege = () => S().verlauf.filter(e => e.tour);
 
@@ -183,7 +183,7 @@ function tourFormular(vor) {
   d.innerHTML = '<h2 id="tour-titel">' + vor.titel + '</h2><form novalidate>'
     + (vor.hinweis ? '<p class="vorsicht">' + vor.hinweis + '</p>' : '')
     + '<label>Aktivität<select class="eingabe" name="art">' + arten.map(([w, l]) => '<option value="' + sauber(w) + '"' + (w === artWert ? ' selected' : '') + '>' + sauber(l) + '</option>').join('') + '</select></label>'
-    + '<label data-nur="frei">Was war es?<input class="eingabe" name="eigenname" maxlength="40" value="' + sauber(vor.art === 'sonst' && !bekannt ? vor.name : '') + '" placeholder="zum Beispiel Kegeln"></label>'
+    + '<label data-nur="frei">Was war es?<input class="eingabe" name="eigenname" maxlength="30" value="' + sauber(vor.art === 'sonst' && !bekannt ? vor.name : '') + '" placeholder="zum Beispiel Kegeln"></label>'
     + (vor.mitDatum ? '<label>Datum<input class="eingabe" type="date" name="datum" value="' + vor.datum + '" max="' + heuteISO() + '"></label>' : '')
     + '<label>Wie lange (Minuten)<input class="eingabe" type="number" inputmode="numeric" name="min" min="1" max="1440" value="' + (vor.min || '') + '"></label>'
     + '<div class="tipps" role="group" aria-label="Minuten antippen">' + DAUER_TIPPS.map(m => '<button type="button" data-min="' + m + '">' + m + '</button>').join('') + '</div>'
@@ -263,7 +263,7 @@ async function tourBeenden() {
   }
   tourFormular({ titel: tourName(t) + ' beenden', art: t.art, rad: t.rad, hinweis, datum: heuteISO(new Date(t.start)), min: Math.max(1, Math.round(sekunden / 60)), sekunden, ziel: t.ziel,
     km: t.weg && t.m >= 50 ? Math.round(t.m / 10) / 100 : 0, hm: t.weg && t.art !== 'spazieren' ? Math.round((t.hoch || 0) / 10) * 10 : 0, hmGeschaetzt: t.weg,
-    fertig: e => { wegSichern(e.id, t.punkte); tourEnde(); } });
+    fertig: e => { wegSichern(e.id, (tourOffen() || t).punkte); tourEnde(); } });
 }
 
 function tourFenster(id) {

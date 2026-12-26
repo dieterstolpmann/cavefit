@@ -13,7 +13,7 @@ function erinnerungMerken(teil) {
   try { localStorage.setItem(ERINNERUNG, JSON.stringify(Object.assign(erinnerungLesen(), teil))); } catch (f) { /* Speicher voll */ }
 }
 // Was wann gemeldet wird (reine Rechnung, jetzt wird mitgegeben)
-function erinnerungPlan(jetzt, einst, trainingstage, heuteSchon) {
+function erinnerungPlan(jetzt, einst, trainingstage, heuteSchon, genau) {
   if (!einst.an || !/^\d\d:\d\d$/.test(einst.zeit)) return [];
   const [stunde, minute] = einst.zeit.split(':').map(Number);
   const texte = ['Heute ist Trainingstag. Zehn Minuten reichen.', 'Kurz bewegen? Deine Übungen warten.', 'Dein Körper freut sich über ein paar Minuten.', 'Zeit für dich. Los geht’s.'];
@@ -22,7 +22,7 @@ function erinnerungPlan(jetzt, einst, trainingstage, heuteSchon) {
     const wann = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() + i, stunde, minute);
     if (wann <= jetzt || (i === 0 && heuteSchon) || !trainingstage.includes((wann.getDay() + 6) % 7)) continue;
     liste.push({ id: 1000 + i, title: 'CAVEfit', body: texte[wann.getDate() % texte.length], channelId: 'training',
-      schedule: { at: wann.toISOString(), allowWhileIdle: true }, isExactNotification: false });
+      schedule: { at: wann.toISOString(), allowWhileIdle: true }, isExactNotification: !!genau });
   }
   return liste;
 }
@@ -38,7 +38,9 @@ async function erinnerungArbeiten() {
   erinnerungLaeuft = true;
   try {
     const einst = erinnerungLesen();
-    const liste = erinnerungPlan(new Date(), einst, E().trainingstage, S().verlauf.some(x => x.datum === heuteISO()));
+    // genaue Wecker nur, wenn Android sie ohne Rückfrage erlaubt (sonst öffnete sich beim Planen eine Einstellungsseite)
+    const genau = await meldePlugin('checkExactNotificationSetting').then(a => a.exact_alarm === 'granted', () => false);
+    const liste = erinnerungPlan(new Date(), einst, E().trainingstage, S().verlauf.some(x => x.datum === heuteISO()), genau);
     const merk = JSON.stringify(liste);
     if (merk !== localStorage.getItem(ERINNERUNG_PLAN)) {
       const offen = ((await meldePlugin('getPending')).notifications || []).filter(n => n.id >= 1000 && n.id < 1000 + ERINNERN_TAGE);
@@ -81,8 +83,8 @@ async function erinnerungProbe() {
   try {
     if (!await erinnerungErlaubnis(true)) throw new Error('keine Erlaubnis');
     await meldePlugin('createChannel', { id: 'training', name: 'Trainingstage', importance: 4, visibility: 1, vibration: true });
-    await meldePlugin('schedule', { notifications: [{ id: 999, title: 'CAVEfit', body: 'So sieht deine Erinnerung aus.', channelId: 'training', schedule: { at: new Date(Date.now() + 5000).toISOString(), allowWhileIdle: true } }] });
-    erinnerungStand = 'Die Probe kommt in etwa fünf Sekunden.';
+    await meldePlugin('schedule', { notifications: [{ id: 999, title: 'CAVEfit', body: 'So sieht deine Erinnerung aus.', channelId: 'training', isExactNotification: false }] });
+    erinnerungStand = 'Die Probe ist oben bei den Mitteilungen.';
   } catch (f) { erinnerungStand = 'Die Probe ging nicht. Bitte erlaube CAVEfit Mitteilungen.'; }
   zeichne();
 }
