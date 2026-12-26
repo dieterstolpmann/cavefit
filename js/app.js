@@ -2,7 +2,7 @@
 const SEITEN = {
   folge: folgeSeite, videos: videosSeite, aktiv: aktivSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
-  plan: planSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
+  plan: planSeite, apk: apkSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
   hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
 };
 const HAUPT = ['heute', 'uebungen', 'aktiv', 'verlauf', 'menue'];
@@ -373,6 +373,12 @@ document.addEventListener('error', e => {
 // ---------- Daten sichern und laden ----------
 function datenSichern() {
   const inhalt = JSON.stringify({ app: 'cavefit', version: 1, gesichert: new Date().toISOString(), daten: S() }, null, 2);
+  if (huelleDa()) {
+    return huelle('sicherungSpeichern', { name: 'cavefit-' + heuteISO() + '.json', inhalt })
+      .then(a => { datenMeldung = 'Die Datei liegt unter ' + sauber((a && a.ort) || 'Downloads') + '.'; })
+      .catch(() => { datenMeldung = 'Die Datei ließ sich nicht speichern.'; })
+      .then(zeichne);
+  }
   const url = URL.createObjectURL(new Blob([inhalt], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
@@ -442,8 +448,8 @@ function datenPruefen(text) {
   const bekannt = id => UEBUNGEN.some(u => u.id === id) || eigene.some(x => x.id === id);
   if (Array.isArray(e.ignoriert)) einst.ignoriert = e.ignoriert.filter(bekannt);
 
-  const tourPruefen = t => (!t || !Object.keys(TOUREN).includes(t.art) ? undefined : {
-    art: t.art, rad: t.art === 'rad' ? (t.rad === 'e' ? 'e' : 'bio') : undefined,
+  const tourPruefen = t => (!t || !(t.art === 'sonst' || Object.keys(TOUREN).includes(t.art)) ? undefined : {
+    art: t.art, name: t.art === 'sonst' ? String(t.name || '').slice(0, 40) || 'Aktivität' : undefined, rad: t.art === 'rad' ? (t.rad === 'e' ? 'e' : 'bio') : undefined,
     km: zahl(t.km, 0, 1000) ? t.km : undefined, hm: zahl(t.hm, 0, 10000) ? Math.round(t.hm) : undefined,
     stuetze: Object.keys(STUETZE).includes(t.stuetze) ? t.stuetze : undefined,
     anstrengung: Object.keys(ANSTRENGUNG).includes(t.anstrengung) ? t.anstrengung : undefined,

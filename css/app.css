@@ -217,6 +217,7 @@ dialog.namen .eingabe { width:100%; }
 .koerper .wahl { flex:1; min-width:0; }
 .koerper .wahl button { flex:1 1 auto; font-size:.8rem; padding:.35rem .25rem; }
 input.eingabe.kurz { width:5rem; flex:none; margin:0; text-align:center; }
+input.eingabe.kurz[type="time"] { width:7.5rem; }
 dialog.info { max-height:88vh; overflow-y:auto; }
 dialog.info .figur { display:block; width:100%; height:auto; border-radius:10px; }
 dialog.info ul { padding-left:1.2rem; }
@@ -352,3 +353,39 @@ dialog.tourform .gross { margin-top:1rem; }
 .tourschirm .knoepfe { display:grid; gap:.7rem; width:min(100%,20rem); margin-top:1rem; }
 .tourschirm .knoepfe[hidden] { display:none; }
 .tourschirm button { min-height:52px; border-radius:999px; border:1px solid #666; color:#e8e8e8; font-weight:700; }
+
+/* Eintragen, Kalender, Meilensteine */
+.zeile.geschafft .haken { flex:none; width:2rem; height:2rem; display:grid; place-items:center; border-radius:50%; background:var(--gut); color:#fff; font-weight:800; }
+.knopflink { display:block; text-align:center; text-decoration:none; line-height:52px; }
+dialog.eintragen { max-height:90vh; overflow-y:auto; }
+.artwahl { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin:.6rem 0; }
+.artwahl button { min-height:48px; padding:.4rem .5rem; border-radius:14px; border:1px solid var(--linie); background:var(--grund); font-weight:600; line-height:1.25; }
+.artwahl button:first-child { grid-column:1 / -1; background:var(--cover); }
+.tipps { display:grid; grid-template-columns:repeat(7,1fr); gap:.25rem; margin-top:.35rem; }
+.tipps button { min-height:36px; border-radius:999px; border:1px solid var(--linie); font-size:.85rem; padding:0; }
+.eigen-kachel.art-uebung { color:#2b6a3a; }
+.eigen-kachel.art-alltag { color:#a06a00; }
+.art-uebung { background-color:#3f7a46; }
+.art-draussen { background-color:#2f6f9f; }
+.art-alltag { background-color:#c58a14; }
+span.eigen-kachel.art-uebung, span.eigen-kachel.art-alltag { background-color:var(--cover); }
+.kalender { padding:.6rem 0; }
+.kalkopf { display:flex; align-items:center; justify-content:space-between; margin-bottom:.4rem; }
+.kalkopf .rund[disabled] { opacity:.35; }
+.kalraster { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; text-align:center; }
+.kalraster .kopftag { font-size:.75rem; color:var(--leise); }
+.kalraster button { min-height:42px; border-radius:10px; border:1px solid transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; line-height:1.1; }
+.kalraster button.hat { background:var(--cover); font-weight:700; }
+.kalraster button.jetzt { border-color:var(--akzent); }
+.kalraster button.an { background:var(--knopf); color:var(--knopf-text); }
+.kalraster i { display:flex; gap:2px; height:6px; }
+.kalraster u, .legende u { width:6px; height:6px; border-radius:50%; text-decoration:none; display:inline-block; }
+.kalraster button.an u { outline:1px solid #fff; }
+.legende { display:flex; justify-content:center; gap:1rem; margin:.5rem 0 0; font-size:.78rem; color:var(--leise); }
+.legende span { display:flex; align-items:center; gap:.3rem; }
+.kachel b span { font-size:1rem; font-weight:600; color:var(--leise); }
+.marke { padding:.6rem 0; }
+.marke b { display:block; }
+.marke small { display:block; color:var(--leise); font-size:.83rem; }
+.marke progress { width:100%; height:8px; accent-color:var(--akzent); margin-top:.3rem; }
+.speicherfehler { position:fixed; top:8px; left:8px; right:8px; z-index:60; background:#8c1d18; color:#fff; border-radius:12px; padding:.7rem .9rem; font-weight:600; }

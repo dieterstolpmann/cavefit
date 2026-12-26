@@ -6,26 +6,29 @@ const TOUREN = {
   wandern: { name: 'Wanderung', minuten: [60, 90, 150, 240], ziel: 90, kmh: 4, nach: 'wandern', hm: true },
   rad: { name: 'Radtour', minuten: [30, 45, 90, 150], ziel: 45, kmh: 15, kmhE: 18, nach: 'rad', hm: true }
 };
+// Spontanes, das nicht auf Strecke geht; „Etwas anderes“ bekommt einen eigenen Namen
+const SPONTAN = ['Gartenarbeit', 'Schwimmen', 'Tanzen', 'Treppensteigen', 'Hausarbeit', 'Holz und Handwerk', 'Schnee räumen', 'Yoga oder Kurs', 'Ballspiel', 'Physiotherapie'];
+const DAUER_TIPPS = [10, 20, 30, 45, 60, 90, 120];
 const ANSTRENGUNG = { leicht: 'Leicht', mittel: 'Mittel', stark: 'Anstrengend' };
 const STUETZE = { wenig: 'Wenig', mittel: 'Mittel', viel: 'Viel' };
 const TOUR_OFFEN = 'cavefit.tourOffen', TOUR_WEGE = 'cavefit.wege';
 
 const tourWahl = () => S().tour || (S().tour = { ziel: {}, rad: 'bio' });
 const tourZiel = art => (tourWahl().ziel || {})[art] || TOUREN[art].ziel;
-const tourName = t => (t.art === 'rad' && t.rad === 'e' ? 'E-Bike-Tour' : TOUREN[t.art].name);
+const tourName = t => (t.art === 'sonst' ? t.name || 'Aktivität' : t.art === 'rad' && t.rad === 'e' ? 'E-Bike-Tour' : TOUREN[t.art].name);
 const tourKennung = t => 'tour-' + (t.art === 'rad' ? (t.rad === 'e' ? 'ebike' : 'rad') : t.art);
-const tourBild = (t, klasse) => figurBild({ id: tourKennung(t), name: tourName(t) }, klasse || 'klein');
+const tourBild = (t, klasse) => (t.art === 'sonst' ? '<span class="klein eigen-kachel art-alltag">' + sym('aktiv', 22) + '</span>' : figurBild({ id: tourKennung(t), name: tourName(t) }, klasse || 'klein'));
 const kmText = km => km.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km';
 const minText = min => (min < 60 ? min + ' Min' : Math.floor(min / 60) + ' Std' + (min % 60 ? ' ' + (min % 60) + ' Min' : ''));
 const uhrText = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : String(Math.floor(s / 60))) + ':' + String(s % 60).padStart(2, '0'); };
 // Körperstellen, die nach einer Tour Erholung brauchen (ein kurzer, leichter Spaziergang zählt nicht)
-const tourZonen = e => (e.tour.anstrengung === 'leicht' && e.sekunden < 3600 ? [] : e.tour.anstrengung || e.sekunden >= 3600 ? ['knie', 'oberschenkel', 'waden', 'huefte'] : []);
+const tourZonen = e => (e.tour.art === 'sonst' ? (e.tour.anstrengung === 'stark' ? ['ruecken', 'schultern', 'oberschenkel'] : []) : e.tour.anstrengung === 'leicht' && e.sekunden < 3600 ? [] : e.tour.anstrengung || e.sekunden >= 3600 ? ['knie', 'oberschenkel', 'waden', 'huefte'] : []);
 
 function tourOffen() {
   try { const t = JSON.parse(localStorage.getItem(TOUR_OFFEN)); return t && TOUREN[t.art] ? t : null; } catch (e) { return null; }
 }
 function tourMerken(t) {
-  try { if (t) localStorage.setItem(TOUR_OFFEN, JSON.stringify(t)); else localStorage.removeItem(TOUR_OFFEN); } catch (e) { /* Speicher voll: die Zeit läuft trotzdem */ }
+  try { if (t) localStorage.setItem(TOUR_OFFEN, JSON.stringify(t)); else localStorage.removeItem(TOUR_OFFEN); } catch (e) { speicherFehler(); }
 }
 const tourDauerMs = t => (t.pausiert || Date.now()) - t.start - (t.pause || 0);
 function wege() { try { return JSON.parse(localStorage.getItem(TOUR_WEGE)) || {}; } catch (e) { return {}; } }
@@ -78,10 +81,11 @@ function tourLaeuftKarte(t) {
     + '<p class="tourzahl"><b data-tour="zeit">' + uhrText(tourDauerMs(t)) + '</b>' + (t.weg ? '<b data-tour="km">' + kmText((t.m || 0) / 1000) + '</b>' : '') + '</p>'
     + '<p>Seit ' + seit + ' Uhr · Ziel ' + minText(t.ziel) + (t.weg ? '<br><small data-tour="ortung">' + tourOrtung(t) + '</small>' : '') + '</p>'
     + '<button type="button" class="gross" data-a="tour-ende">Beenden und eintragen</button>'
-    + (t.weg ? '<button type="button" class="neben" data-a="tour-schirm">Bildschirm abdunkeln (für die Tasche)</button>' : '')
+    + (t.weg && !huelleDa() ? '<button type="button" class="neben" data-a="tour-schirm">Bildschirm abdunkeln (für die Tasche)</button>' : '')
     + '<button type="button" class="neben" data-a="tour-pause">' + (t.pausiert ? 'Weiter' : 'Pause') + '</button>'
     + '<button type="button" class="neben" data-a="tour-verwerfen">Verwerfen</button></div>')
-    + (t.weg ? karte(text('<p><small>Aufgezeichnet wird nur, solange die App vorne offen und der Bildschirm an ist. Sperrst du das Handy oder wechselst du die App, fehlt das Stück; die Strecke dort wird als Luftlinie gezählt.</small></p>')) : '');
+    + (t.weg ? karte(text(huelleDa() ? '<p><small>Du kannst das Handy sperren und einstecken, die Aufzeichnung läuft weiter.</small></p>'
+      : '<p><small>Aufgezeichnet wird nur, solange die App vorne offen und der Bildschirm an ist. Sperrst du das Handy oder wechselst du die App, fehlt das Stück; die Strecke dort wird als Luftlinie gezählt.</small></p>')) : '');
 }
 function tourStartKarte(art) {
   const d = TOUREN[art], ziel = tourZiel(art), rad = tourWahl().rad === 'e' ? 'e' : 'bio';
@@ -91,13 +95,13 @@ function tourStartKarte(art) {
     + knopfReihe('tour-ziel', art, d.minuten.map(m => [m, m < 60 ? m + ' Min' : (m / 60).toLocaleString('de-DE') + ' Std']), ziel)
     + (art === 'rad' ? '<div class="tour-rad">' + knopfReihe('tour-rad', '', [['bio', 'Fahrrad'], ['e', 'E-Bike']], rad) + '</div>' : '')
     + '<button type="button" class="gross" data-a="tour-start" data-arg="' + art + '">' + tourName(t) + ' starten</button>'
-    + (navigator.geolocation ? '<button type="button" class="neben" data-a="tour-start" data-arg="' + art + '" data-weg="1">Starten und Weg aufzeichnen</button>' : '') + '</div>');
+    + (huelleDa() || navigator.geolocation ? '<button type="button" class="neben" data-a="tour-start" data-arg="' + art + '" data-weg="1">Starten und Weg aufzeichnen</button>' : '') + '</div>');
 }
 function tourErgebnisKarte() {
   const e = tourEintraege().find(x => x.id === tourFertig);
   tourFertig = '';
   if (!e) return '';
-  const d = TOUREN[e.tour.art];
+  const d = TOUREN[e.tour.art] || { nach: 'training' };
   return karte('<div class="text"><p role="status"><b>✓ Gespeichert: ' + sauber(e.einheit) + '</b><br>' + tourKurz(e)
     + (e.tour.ziel && e.sekunden >= e.tour.ziel * 60 ? '<br><b>Ziel erreicht.</b>' : '') + '</p>' + wegBild(wege()[e.id])
     + '<button type="button" class="neben" data-a="tour-dehnen" data-arg="' + d.nach + '">Passend dehnen</button></div>');
@@ -113,8 +117,8 @@ function aktivSeite() {
   return ['Aktivität', 'Draußen unterwegs',
     tourErgebnisKarte()
     + (t ? tourLaeuftKarte(t) : Object.keys(TOUREN).map(tourStartKarte).join(''))
-    + '<button type="button" class="neben" data-a="tour-nachtragen">Nachträglich eintragen</button>'
-    + (alle.length ? ab('Deine Touren') + karte(text('<p>Diese Woche: ' + diese.length + (diese.length === 1 ? ' Tour' : ' Touren') + (km ? ', ' + kmText(km) : '') + '.</p>')
+    + '<button type="button" class="neben" data-a="eintragen">Nachträglich oder etwas anderes eintragen</button>'
+    + (alle.length ? ab('Zuletzt draußen und im Alltag') + karte(text('<p>Diese Woche: ' + diese.length + '-mal' + (km ? ', ' + kmText(km) : '') + '.</p>')
       + alle.slice(-10).reverse().map(tourZeile).join('')) : '')];
 }
 // Hinweis auf „Heute“, solange eine Tour läuft
@@ -133,10 +137,13 @@ function tourStarten(art, mitWeg) {
   zeichne();
   if (mitWeg) {
     aufzeichnungLaufen();
-    standortErlaubt().then(ja => { if (ja) tourSchirm(); });
+    if (!huelleDa()) standortErlaubt().then(ja => { if (ja) tourSchirm(); });
   }
 }
-function tourPause() {
+async function tourPause() {
+  // erst die schon gemessenen Punkte abholen, sonst zählten sie nach der Pause nicht richtig
+  const vorher = tourOffen();
+  if (vorher && !vorher.pausiert && vorher.weg && huelleDa()) await huellePunkteHolen().catch(() => {});
   const t = tourOffen();
   if (!t) return;
   if (t.pausiert) { t.pause += Date.now() - t.pausiert; t.pausiert = 0; t.zuletztDa = Date.now(); t.neu = true; }
@@ -146,11 +153,14 @@ function tourPause() {
   zeichne();
   tourTakt();
 }
+function tourEnde() {
+  tourSchirmZu();
+  aufzeichnungAus(true);
+  tourMerken(null);
+}
 function tourVerwerfen() {
   if (!confirm('Diese Tour verwerfen? Nichts wird gespeichert.')) return;
-  aufzeichnungAus();
-  tourSchirmZu();
-  tourMerken(null);
+  tourEnde();
   zeichne();
 }
 
@@ -160,14 +170,18 @@ function tourFormular(vor) {
   const d = document.createElement('dialog');
   d.className = 'namen tourform';
   d.setAttribute('aria-labelledby', 'tour-titel');
-  const artWert = vor.art === 'rad' && vor.rad === 'e' ? 'ebike' : vor.art;
+  const bekannt = vor.art === 'sonst' && SPONTAN.includes(vor.name);
+  const artWert = vor.wahl || (vor.art === 'sonst' ? (bekannt ? 's:' + vor.name : 'frei') : vor.art === 'rad' && vor.rad === 'e' ? 'ebike' : vor.art || 'spazieren');
+  const arten = [['spazieren', 'Spaziergang'], ['wandern', 'Wanderung'], ['rad', 'Radtour'], ['ebike', 'E-Bike-Tour'], ...SPONTAN.map(n => ['s:' + n, n]), ['frei', 'Etwas anderes']];
   const wahl = (name, werte, an) => '<div class="wahl" role="group" aria-label="' + name + '">' + Object.entries(werte).map(([w, l]) =>
     '<button type="button" data-w="' + w + '" aria-pressed="' + (w === an) + '"' + (w === an ? ' class="an"' : '') + '>' + l + '</button>').join('') + '</div>';
   d.innerHTML = '<h2 id="tour-titel">' + vor.titel + '</h2><form novalidate>'
-    + '<label>Aktivität<select class="eingabe" name="art">' + [['spazieren', 'Spaziergang'], ['wandern', 'Wanderung'], ['rad', 'Radtour'], ['ebike', 'E-Bike-Tour']]
-      .map(([w, l]) => '<option value="' + w + '"' + (w === artWert ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+    + (vor.hinweis ? '<p class="vorsicht">' + vor.hinweis + '</p>' : '')
+    + '<label>Aktivität<select class="eingabe" name="art">' + arten.map(([w, l]) => '<option value="' + sauber(w) + '"' + (w === artWert ? ' selected' : '') + '>' + sauber(l) + '</option>').join('') + '</select></label>'
+    + '<label data-nur="frei">Was war es?<input class="eingabe" name="eigenname" maxlength="40" value="' + sauber(vor.art === 'sonst' && !bekannt ? vor.name : '') + '" placeholder="zum Beispiel Kegeln"></label>'
     + (vor.mitDatum ? '<label>Datum<input class="eingabe" type="date" name="datum" value="' + vor.datum + '" max="' + heuteISO() + '"></label>' : '')
     + '<label>Wie lange (Minuten)<input class="eingabe" type="number" inputmode="numeric" name="min" min="1" max="1440" value="' + (vor.min || '') + '"></label>'
+    + '<div class="tipps" role="group" aria-label="Minuten antippen">' + DAUER_TIPPS.map(m => '<button type="button" data-min="' + m + '">' + m + '</button>').join('') + '</div>'
     + '<label>Wie weit (km)<input class="eingabe" type="text" inputmode="decimal" name="km" maxlength="7" value="' + (vor.km ? String(vor.km).replace('.', ',') : '') + '" placeholder="freiwillig"></label>'
     + '<label data-nur="hm">Höhenmeter' + (vor.hmGeschaetzt ? ' (vom GPS, ungenau)' : '') + '<input class="eingabe" type="number" inputmode="numeric" name="hm" min="0" max="10000" value="' + (vor.hm || '') + '" placeholder="freiwillig"></label>'
     + '<label data-nur="ebike">Unterstützung vom Motor<select class="eingabe" name="stuetze"><option value="">keine Angabe</option>' + Object.entries(STUETZE)
@@ -179,8 +193,10 @@ function tourFormular(vor) {
     + '<button type="submit" class="gross">Speichern</button><button type="button" class="neben" data-nein>Abbrechen</button></form>';
   const form = d.querySelector('form'), f = form.elements;
   const zeigen = () => d.querySelectorAll('[data-nur]').forEach(l => {
-    l.hidden = l.dataset.nur === 'ebike' ? f.art.value !== 'ebike' : f.art.value === 'spazieren';
+    const w = f.art.value;
+    l.hidden = l.dataset.nur === 'ebike' ? w !== 'ebike' : l.dataset.nur === 'frei' ? w !== 'frei' : !['wandern', 'rad', 'ebike'].includes(w);
   });
+  d.querySelector('.tipps').addEventListener('click', e => { const b = e.target.closest('[data-min]'); if (b) f.min.value = b.dataset.min; });
   f.art.addEventListener('change', zeigen);
   zeigen();
   d.querySelectorAll('.wahl').forEach(gruppe => gruppe.addEventListener('click', e => {
@@ -202,19 +218,24 @@ function tourFormular(vor) {
     hinweis.textContent = fehler;
     hinweis.hidden = !fehler;
     if (fehler) return;
-    const art = f.art.value === 'ebike' ? 'rad' : f.art.value, rad = art === 'rad' ? (f.art.value === 'ebike' ? 'e' : 'bio') : undefined;
-    const hm = art === 'spazieren' ? 0 : Math.max(0, Math.min(10000, Math.round(Number(f.hm.value)) || 0));
-    const tour = { art, rad, km: Math.round(km * 100) / 100 || undefined, hm: hm || undefined, stuetze: rad === 'e' ? f.stuetze.value || undefined : undefined,
+    const wahl = f.art.value, frei = wahl === 'frei', sonst = frei || wahl.startsWith('s:');
+    const art = sonst ? 'sonst' : wahl === 'ebike' ? 'rad' : wahl, rad = art === 'rad' ? (wahl === 'ebike' ? 'e' : 'bio') : undefined;
+    const name = sonst ? (frei ? saubererName(f.eigenname.value) || 'Etwas anderes' : wahl.slice(2)) : undefined;
+    const hm = art === 'wandern' || art === 'rad' ? Math.max(0, Math.min(10000, Math.round(Number(f.hm.value)) || 0)) : 0;
+    const tour = { art, name, rad, km: Math.round(km * 100) / 100 || undefined, hm: hm || undefined, stuetze: rad === 'e' ? f.stuetze.value || undefined : undefined,
       anstrengung: gewaehlt('Anstrengung') || undefined, notiz: f.notiz.value.trim().slice(0, 200) || undefined, ziel: vor.ziel || undefined };
     // unveränderte Minuten behalten die genaue Zeit
     const sekunden = vor.sekunden && min === vor.min ? vor.sekunden : min * 60;
     const eintrag = { id: vor.id || neueKennung(), datum, einheit: tourName(tour), sekunden, stimmung: gewaehlt('Gefühl'), urteil: '', uebungen: [], tour };
     S().verlauf = verlaufZusammen(S().verlauf.filter(x => x.id !== eintrag.id), [eintrag]);
+    // beim Beenden einer laufenden Tour keine „Rückgängig“-Meldung: sie würde die Aufzeichnung verwerfen
+    if (vor.fertig) window.ohneMeldung = true;
     store.sichern();
     d.close();
     if (vor.fertig) vor.fertig(eintrag);
-    if (!vor.id) tourFertig = eintrag.id;
-    if (ort.seite === 'aktiv' || vor.id) zeichne(); else gehe('aktiv');
+    if (vor.id || vor.bleiben) return void zeichne();
+    tourFertig = eintrag.id;
+    if (ort.seite === 'aktiv') zeichne(); else gehe('aktiv');
     window.scrollTo(0, 0);
   });
   d.querySelector('[data-nein]').addEventListener('click', () => d.close());
@@ -224,15 +245,21 @@ function tourFormular(vor) {
   d.scrollTop = 0;
 }
 // Laufende Tour beenden: Zeit und Strecke sind vorausgefüllt, „Abbrechen“ lässt die Tour weiterlaufen
-function tourBeenden() {
+const zuLange = t => tourDauerMs(t) > Math.max(5 * 3600e3, 3 * t.ziel * 60e3);
+async function tourBeenden() {
+  if (tourOffen() && tourOffen().weg && huelleDa()) await huellePunkteHolen().catch(() => {});
   const t = tourOffen();
   if (!t) return;
-  const ms = tourDauerMs(t), sekunden = Math.min(86400, Math.max(1, Math.round(ms / 1000)));
-  tourFormular({ titel: tourName(t) + ' beenden', art: t.art, rad: t.rad, datum: heuteISO(new Date(t.start)), min: Math.max(1, Math.round(sekunden / 60)), sekunden, ziel: t.ziel,
+  let sekunden = Math.min(86400, Math.max(1, Math.round(tourDauerMs(t) / 1000))), hinweis = '';
+  if (zuLange(t)) {
+    hinweis = 'Die Tour läuft seit dem ' + deutschDatum(heuteISO(new Date(t.start))) + '. Wie lange warst du wirklich unterwegs?';
+    // mit Aufzeichnung zählt die letzte Bewegung, sonst das Ziel als Vorschlag
+    sekunden = t.weg && t.punktAm > t.start ? Math.max(60, Math.round((t.punktAm - t.start - (t.pause || 0)) / 1000)) : t.ziel * 60;
+  }
+  tourFormular({ titel: tourName(t) + ' beenden', art: t.art, rad: t.rad, hinweis, datum: heuteISO(new Date(t.start)), min: Math.max(1, Math.round(sekunden / 60)), sekunden, ziel: t.ziel,
     km: t.weg && t.m >= 50 ? Math.round(t.m / 10) / 100 : 0, hm: t.weg && t.art !== 'spazieren' ? Math.round((t.hoch || 0) / 10) * 10 : 0, hmGeschaetzt: t.weg,
-    fertig: e => { aufzeichnungAus(); tourSchirmZu(); wegSichern(e.id, t.punkte); tourMerken(null); } });
+    fertig: e => { wegSichern(e.id, t.punkte); tourEnde(); } });
 }
-const tourNachtragen = () => tourFormular({ titel: 'Tour eintragen', art: 'spazieren', datum: heuteISO(), mitDatum: true });
 
 function tourFenster(id) {
   const e = tourEintraege().find(x => x.id === id);
@@ -248,7 +275,7 @@ function tourFenster(id) {
   d.querySelector('[data-aendern]').addEventListener('click', () => {
     d.close();
     d.remove();
-    tourFormular({ titel: 'Tour bearbeiten', id: e.id, art: t.art, rad: t.rad, datum: e.datum, mitDatum: true, min: Math.max(1, Math.round(e.sekunden / 60)), sekunden: e.sekunden,
+    tourFormular({ titel: 'Eintrag bearbeiten', id: e.id, art: t.art, name: t.name, rad: t.rad, datum: e.datum, mitDatum: true, min: Math.max(1, Math.round(e.sekunden / 60)), sekunden: e.sekunden,
       km: t.km, hm: t.hm, stuetze: t.stuetze, anstrengung: t.anstrengung, stimmung: e.stimmung, notiz: t.notiz, ziel: t.ziel });
   });
   d.querySelector('[data-loeschen]').addEventListener('click', ev => {
@@ -289,7 +316,6 @@ document.addEventListener('click', e => {
     case 'tour-verwerfen': return tourVerwerfen();
     case 'tour-schirm': return tourSchirm();
     case 'tour-schirm-zu': return tourSchirmZu();
-    case 'tour-nachtragen': return tourNachtragen();
     case 'tour-eintrag': return tourFenster(d.arg);
     case 'tour-dehnen': dehnNach = d.arg; return gehe('dehnen');
     default: return;

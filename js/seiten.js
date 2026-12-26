@@ -11,6 +11,7 @@ const EIGENE_SYM = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   kreis: '<circle cx="12" cy="12" r="9"/>',
   video: '<path d="M3 6h18v12H3zM10 9l5 3-5 3z"/>',
+  laden: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>',
   aktiv: '<circle cx="14" cy="4.5" r="2"/><path d="M8 12l2-4 3-1 2 4 3 1.5M13 7l-2 7 3 3 1 4M11 14l-4 7"/>'
 };
 function svgZeichen(pfad, g) {
@@ -198,6 +199,17 @@ function uebungFenster(id) {
 }
 
 // ---------- Heute ----------
+function heuteGeschafft() {
+  const heute = S().verlauf.filter(e => e.datum === heuteISO());
+  if (!heute.length) return '';
+  const minuten = Math.max(1, Math.round(heute.reduce((s, e) => s + e.sekunden, 0) / 60));
+  return karte('<button type="button" class="zeile geschafft" data-a="gehe" data-seite="verlauf"><span class="haken">✓</span><span class="m"><b>Heute schon ' + minText(minuten) + ' in Bewegung</b><small>'
+    + sauber(heute.map(e => e.einheit).join(', ')) + '</small></span>' + sym('pfeil', 18) + '</button>');
+}
+const nebenbei = () => karte('<button type="button" class="zeile" data-a="eintragen">' + sym('plus') + '<span class="m"><b>Etwas gemacht? Eintragen</b><small>Gartenarbeit, Schwimmen, eine Übung zwischendurch …</small></span>' + sym('pfeil', 18) + '</button>'
+  + zeile('aktiv', 'aktiv', 'Raus an die Luft', 'Spaziergang, Wanderung oder Radtour starten'));
+// Neue, leere Android-App: an die Daten aus dem Browser erinnern
+const umzugHinweis = () => (huelleDa() && !S().verlauf.length ? karte(zeile('daten', 'daten', 'Schon im Browser genutzt?', 'Hier deine gesicherte Datei laden')) : '');
 function heuteSeite() {
   const h = heuteAufbau(), tag = heuteTagIndex();
   const minuten = Math.max(1, Math.round(dauerVon(h.schritte || []) / 60));
@@ -229,10 +241,13 @@ function heuteSeite() {
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
     ab('Befinden') + karte('<div class="mitx">' + zeile('befinden', 'herz', 'Wie geht’s dir heute?', (info.length ? info.join(' · ') + stand : 'Muskelkater oder Schmerzen angeben'))
       + '<button type="button" class="chip-gut" data-a="alles-gut">Alles gut</button></div>')
+    + umzugHinweis()
     + tourHinweis()
+    + heuteGeschafft()
     + folgeWahlLeiste()
     + ziel
     + hero
+    + nebenbei()
     + vorschau
     + ab('Diese Woche') + woche
     + ab('Mehr') + karte(videoZugang() + zeile('plan', 'kalender', 'Mein Wochenplan', planText()) + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
@@ -381,38 +396,6 @@ function statistikAktionen() {
   if (S().archiv.length) knoepfe.push('<button type="button" class="neben" data-a="stat-wieder">Zurückgesetzte Statistik wiederherstellen</button>');
   return knoepfe.length ? '<div class="knoepfe">' + knoepfe.join('') + '</div>' : '';
 }
-function verlaufSeite() {
-  const minuten = minutenJeTag();
-  const meldung = datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '';
-  const aktion = statistikAktionen();
-  if (!S().verlauf.length) {
-    return ['Fortschritt', 'Noch keine Einheit', karte(text('<p>Hier erscheint deine Statistik, sobald du eine Einheit abgeschlossen hast. Vorher gibt es keine Beispieldaten.</p>')) + meldung + aktion];
-  }
-  const acht = [7, 6, 5, 4, 3, 2, 1, 0].map(k => minutenDerWoche(k, minuten));
-  const namen8 = [7, 6, 5, 4, 3, 2, 1, 0].map(k => (k === 0 ? 'jetzt' : '−' + k));
-  const schnitt = Math.round(acht.reduce((a, b) => a + b, 0) / 8);
-  const kachel = (zahl, was) => '<div class="kachel"><b>' + zahl + '</b><small>' + was + '</small></div>';
-  const kacheln = '<div class="kacheln">' + kachel(tageMitEinheit(0, minuten).length, 'Tage diese Woche')
-    + kachel(minutenDerWoche(0, minuten), 'Minuten diese Woche') + kachel(wochenInFolge(minuten), 'Wochen in Folge dabei')
-    + kachel(schnitt, 'Minuten je Woche im Schnitt') + '</div>';
-  const woche = wocheTage(0).map(d => minuten[d] || 0);
-  const uebungen = uebungsVerlauf().slice(0, 6).map(ue => {
-    const einh = ue.einh === 'z' ? 'Wdh.' : 'Sek.';
-    const erster = ue.werte[0].wert, letzter = ue.werte[ue.werte.length - 1].wert;
-    return diagramm(sauber(ueber(ue.id).name) + (ue.einh === 'z' ? ' (Wiederholungen)' : ''), ue.werte.map(w => w.wert), ue.werte.map(w => deutschDatum(w.datum).slice(0, 5)), einh,
-      'Von ' + erster + ' auf ' + letzter + ' ' + einh + ', letzte ' + ue.werte.length + ' Mal');
-  }).join('');
-  const st = stimmungZaehlen();
-  const letzte = S().verlauf.slice(-5).reverse().map(e => '<div class="zeile">' + sym('verlauf') + '<span class="m"><b>' + deutschDatum(e.datum) + ' · ' + sauber(e.einheit)
-    + '</b><small>' + Math.max(1, Math.round(e.sekunden / 60)) + ' Min' + (e.tour && e.tour.km ? ' · ' + kmText(e.tour.km) : '') + (e.stimmung ? ' · ' + { frisch: 'Frisch', gut: 'Gut', muede: 'Müde' }[e.stimmung] : '') + '</small></span></div>').join('');
-  return ['Fortschritt', 'Statistik und Entwicklung',
-    meldung + kacheln
-    + ab('Bewegung in Minuten') + karte(diagramm('Diese Woche', woche, WKURZ, 'Min') + diagramm('Letzte 8 Wochen', acht, namen8, 'Min', '−1 ist die Vorwoche'))
-    + (uebungen ? ab('Deine Übungen') + karte(uebungen) : '')
-    + ab('Wie du dich gefühlt hast') + karte(text('<p>In den letzten 30 Tagen: Frisch ' + st.frisch + ' · Gut ' + st.gut + ' · Müde ' + st.muede + '</p>'))
-    + ab('Zuletzt') + karte(letzte) + aktion];
-}
-
 // ---------- Menü ----------
 let datenMeldung = '';
 // Größere Abschnitte im Menü sind eingeklappt; was offen ist, bleibt beim Neuzeichnen offen
@@ -456,6 +439,7 @@ function menueSeite() {
       + (nameVon() ? '<button type="button" class="rund" data-a="name-weg" aria-label="Name löschen" title="Name löschen">×</button>' : '')
       + '</div><p><small>Bleibt nur auf diesem Gerät.</small></p></form>')
     + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit') + darstRow)
+    + erinnerungAbschnitt() + apkZeile()
     + klapp('einstellungen', 'Einstellungen', 'Figur, Dauer, Ziel, Pausen und Töne', figuren
       + auswahl('Dauer der Einheit', 'So lang ist „Heute“', 'set', 'dauer', DAUERN.map(m => [m, m + ' Min']))
       + '<label class="zeile"><span class="m"><b>Eigene Zeit</b><small>' + DAUER_MIN + ' bis ' + DAUER_MAX + ' Minuten</small></span><input id="dauerFrei" class="eingabe kurz" type="number" inputmode="numeric" min="' + DAUER_MIN + '" max="' + DAUER_MAX + '" value="' + e.dauer + '"></label>'
@@ -501,6 +485,9 @@ function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
     ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute oder dauerhaft weg (5 Sekunden lang mit ↻ rückgängig); auf der Seite einer Übung kannst du über das Zahnrad neben „Abfolge“ eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; dort lassen sie sich auch durch Ziehen umsortieren (am Handy kurz halten). Die Reihenfolge der Übungen änderst du auf der Seite der Sequenz durch Ziehen an ≡. Unter „Alle Übungen“ kommst du in einer Übung durch Wischen nach links oder rechts (am PC mit den Pfeiltasten) zur nächsten oder vorherigen. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
+    ['Etwas eintragen', 'Unter „Etwas gemacht? Eintragen“ auf „Heute“ hältst du alles Spontane fest: Gartenarbeit, Schwimmen, Tanzen, eine Tour ohne gestartete Uhr oder eine einzelne Übung zwischendurch. Erst antippen, was es war, dann die Minuten.'],
+    ['Fortschritt', 'Der Kalender zeigt, an welchen Tagen du in Bewegung warst. Tippe einen Tag oder einen Eintrag an, um ihn anzusehen oder zu löschen. Darunter stehen Meilensteine, Bestwerte und deine Wochen.'],
+    ['Android-App', 'Für Android gibt es CAVEfit auch als App (Menü, „Android-App installieren“). Sie kann an Trainingstage erinnern und Touren auch bei gesperrtem Handy aufzeichnen. Deine Daten ziehst du mit „Daten sichern und laden“ um.'],
     ['Aktivität', 'Unter „Aktivität“ startest du einen Spaziergang, eine Wanderung oder eine Radtour (Fahrrad oder E-Bike) mit einer Zielzeit. Beim Beenden trägst du ein, wie lange und wie weit es war, die Zeit ist schon ausgefüllt. Du kannst auch nachträglich eintragen. Eine Tour zählt für den Tag wie eine Einheit.'],
     ['Weg aufzeichnen', 'Mit „Starten und Weg aufzeichnen“ misst die App Strecke und Weg. Das geht nur, solange die App vorne offen und der Bildschirm an ist: Dunkle ihn ab, steck das Handy ein und bedien nichts. Lange drücken holt die Knöpfe. Sperrst du das Handy oder wechselst die App, fehlt das Stück. Der Standort bleibt auf diesem Gerät, es wird keine Karte geladen. Die Weglinie steht nicht in der Sicherungsdatei.'],
     ['Videos', 'Wähle auf „Heute“ oben „YouTube“: Die App schlägt ein Video vor, jeden Tag ein anderes. Unter „Videos zum Mitmachen“ suchst du selbst eines aus, blendest mit × aus, was dir nicht gefällt, und fügst eigene per Link hinzu. Wenn du danach in die App zurückkommst, fragt sie, ob du mitgemacht hast; bei Ja zählt der Tag. Das geht auch später mit „Geschafft, für heute eintragen“. Die Videos sind nicht fachlich geprüft, und die Hinweise „lieber vorsichtig“ können unvollständig sein.'],
@@ -516,7 +503,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.18.0</b></p><ul><li>Neuer Hauptpunkt „Aktivität“: Spaziergang, Wanderung und Radtour (Fahrrad oder E-Bike) mit Zielzeit starten und beim Beenden eintragen, wie lange und wie weit.</li><li>Auf Wunsch zeichnet die App den Weg auf, solange sie offen und der Bildschirm an ist. Für die Tasche gibt es einen abgedunkelten Bildschirm.</li><li>Nach einer längeren oder anstrengenden Tour schont die App am nächsten Tag die Beine.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.19.0</b></p><ul><li>„Etwas gemacht? Eintragen“ auf „Heute“: Gartenarbeit, Schwimmen, Tanzen und mehr, oder eine Übung zwischendurch.</li><li>„Heute“ zeigt, was du an dem Tag schon geschafft hast.</li><li>„Fortschritt“ neu: Monatskalender mit allen Einträgen, Meilensteine und Bestwerte.</li><li>CAVEfit als Android-App: Erinnerungen und Aufzeichnung bei gesperrtem Handy (Menü).</li><li>Wird eine Tour vergessen, fragt die App nach der echten Dauer.</li><li>Einseitige Dehnübungen sagen jetzt „Seite wechseln“ und spiegeln das Bild.</li></ul>'
+    + '<p><b>Version 0.18.0</b></p><ul><li>Neuer Hauptpunkt „Aktivität“: Spaziergang, Wanderung und Radtour (Fahrrad oder E-Bike) mit Zielzeit starten und beim Beenden eintragen, wie lange und wie weit.</li><li>Auf Wunsch zeichnet die App den Weg auf, solange sie offen und der Bildschirm an ist. Für die Tasche gibt es einen abgedunkelten Bildschirm.</li><li>Nach einer längeren oder anstrengenden Tour schont die App am nächsten Tag die Beine.</li></ul>'
     + '<p><b>Version 0.17.0</b></p><ul><li>Bei Übungen mit Seitenwechsel dreht sich das Bild auf der zweiten Seite um.</li><li>In der Satzpause bleibt der Name der Übung stehen.</li><li>Eigene Liste auf „Heute“ gewählt: Über das Zahnrad bearbeitest oder löschst du sie.</li><li>Neu in den Einstellungen: YouTube-Videos ganz ausblenden.</li><li>Nach einem YouTube-Video fragt die App, ob du mitgemacht hast, und zählt den Tag.</li><li>„Heute“: Datum direkt hinter der Überschrift, die Hilfe findest du im Menü.</li><li>Jede Änderung wird oben kurz gemeldet und lässt sich mit „Rückgängig“ zurücknehmen.</li><li>Nach der Einheit: Übungsnamen über die ganze Breite, mit × lässt du eine Übung künftig weg (5 Sekunden lang zurücknehmbar).</li><li>Atemübungen: Einatmen ist blau und der Kreis wächst, Ausatmen orange und er wird kleiner.</li><li>Neu im Menü unter „Daten und Info“: „Debug“ zum Durchklicken aller Übungen.</li></ul>'
     + '<p><b>Version 0.16.0</b></p><ul><li>Auswahl auf „Heute“: höchstens zwei Zeilen, danach seitlich schieben.</li><li>Standard ist grün, YouTube rot und steht immer direkt daneben.</li><li>Eigene Listen lassen sich dort durch Ziehen umsortieren (am Handy kurz halten).</li><li>In der Pause passt das Bild zur Haltung (stehen, sitzen, knien oder liegen) und ist etwas blasser.</li></ul>'
     + '<p><b>Version 0.15.0</b></p><ul><li>Videos zum Mitmachen auf YouTube, mit Vorschaubild, Kanal und Länge.</li><li>Auf „Heute“ kannst du „YouTube“ statt des Standards wählen und das Video danach eintragen.</li><li>Videos ausblenden, zurückholen und eigene per Link hinzufügen.</li><li>Unter „Alle Übungen“: In einer Übung nach links oder rechts wischen, um zur nächsten oder vorherigen zu kommen.</li></ul>'

@@ -48,14 +48,16 @@ function klang(name) {
 let ansageUhr = null;
 function stille() {
   clearTimeout(ansageUhr);
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (huelleDa()) { if (E().ansage) huelleStill('sprichStopp'); }
+  else if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 function ansage(text) {
   const laut = E().lautstaerke ?? 60;
-  if (!E().ansage || !E().ton || !laut || !window.speechSynthesis) return;
+  if (!E().ansage || !E().ton || !laut || !(huelleDa() || window.speechSynthesis)) return;
   stille();
   const warten = tonKontext ? Math.max(0, tonFrei - tonKontext.currentTime) : 0;
   ansageUhr = setTimeout(() => {
+    if (huelleDa()) return void huelleStill('sprich', { text });
     const s = new SpeechSynthesisUtterance(text);
     s.lang = 'de-DE';
     s.volume = Math.min(1, laut / 60);
@@ -123,10 +125,12 @@ function feuerwerk() {
 
 // Bildschirm anlassen, solange der Ablauf läuft (wenn der Browser das kann)
 async function wachHalten() {
+  if (E().wach && huelleDa()) return void huelleStill('wach', { an: true });
   if (!E().wach || !('wakeLock' in navigator)) return;
   try { wachSperre = await navigator.wakeLock.request('screen'); } catch (e) { /* nicht erlaubt: egal */ }
 }
 function wachLoesen() {
+  if (huelleDa()) huelleStill('wach', { an: false });
   if (wachSperre) wachSperre.release().catch(() => {});
   wachSperre = null;
 }

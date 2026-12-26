@@ -1,6 +1,6 @@
 // Weg aufzeichnen und der abgedunkelte Bildschirm für die Tasche. Der Standort bleibt auf diesem Gerät.
-// Im Browser läuft das nur, solange die App vorne offen ist. Die Android-App ersetzt später ortungStarten()
-// durch ihren Dienst, der auch bei gesperrtem Handy weiterläuft; alles andere bleibt gleich.
+// Im Browser läuft das nur, solange die App vorne offen ist. In der Android-App zeichnet ein Dienst auch bei gesperrtem
+// Handy auf; die Seite holt sich die Punkte ab (dienstStarten, huellePunkteHolen).
 let ortungStop = null, tourSperre = null, ortGuete = '', tourUhr = 0, verstecktSeit = 0;
 
 function ortungStarten(da, fehler) {
@@ -21,18 +21,23 @@ function meterZwischen(a, b) {
 function punktNehmen(pos) {
   const t = tourOffen();
   if (!t || !t.weg || t.pausiert) return;
-  const c = pos.coords, jetzt = Date.now();
+  delete t.verboten;
+  punktDazu(t, pos.coords, Date.now());
+  tourMerken(t);
+  tourTakt();
+}
+// Eine Position in die laufende Tour einrechnen (jetzt = wann sie gemessen wurde)
+function punktDazu(t, c, jetzt) {
   ortGuete = c.accuracy <= 20 ? 'gut' : c.accuracy <= 40 ? 'mäßig' : 'schwach';
   t.zuletztDa = jetzt;
-  delete t.verboten;
-  if (c.accuracy > 40) { tourMerken(t); return tourTakt(); } // zu ungenau, das würde Strecke dazuerfinden
+  if (c.accuracy > 40) return; // zu ungenau, das würde Strecke dazuerfinden
   const hier = [Math.round(c.latitude * 1e5) / 1e5, Math.round(c.longitude * 1e5) / 1e5];
   const vorher = t.punkte[t.punkte.length - 1];
   if (!vorher) t.punkte.push([hier[0], hier[1], 0]);
   else {
     const m = meterZwischen(vorher, hier), dt = Math.max(1, (jetzt - (t.punktAm || jetzt)) / 1000);
     // Wackeln im Stand zählt nicht, unmögliche Sprünge auch nicht
-    if (m < Math.max(10, c.accuracy / 2) || (!t.neu && m / dt > 30)) { tourMerken(t); return tourTakt(); }
+    if (m < Math.max(10, c.accuracy / 2) || (!t.neu && m / dt > 30)) return;
     // nach einer Pause zählt der Weg dazwischen nicht, nach einer Unterbrechung nur als Luftlinie
     if (!t.neu) { t.m += m; if (m / dt > .4 && !t.riss) t.bewegt += dt; }
     t.punkte.push([hier[0], hier[1], t.neu || t.riss ? 1 : 0]);
@@ -46,8 +51,51 @@ function punktNehmen(pos) {
     else if (c.altitude - t.hoehe >= 8) { t.hoch += c.altitude - t.hoehe; t.hoehe = c.altitude; }
     else if (t.hoehe - c.altitude >= 8) t.hoehe = c.altitude;
   }
-  tourMerken(t);
+}
+
+// ---------- Android-App: Aufzeichnung durch den Dienst ----------
+let dienstUhr = 0, holtGerade = null;
+async function dienstStarten() {
+  const t = tourOffen();
+  if (!t || !t.weg) return;
+  try {
+    await huelle(t.dienst ? 'tourWeiter' : 'tourStart', { titel: tourName(t) });
+    const n = tourOffen();
+    if (!n || n.start !== t.start) return void huelleStill('tourLeeren'); // inzwischen verworfen
+    n.dienst = true;
+    delete n.verboten;
+    tourMerken(n);
+    if (n.pausiert) huelleStill('tourPause');
+  } catch (e) {
+    const n = tourOffen();
+    if (!n) return;
+    n.verboten = true;
+    tourMerken(n);
+    console.warn('Aufzeichnung', e);
+  }
   tourTakt();
+}
+function huellePunkteHolen() {
+  return holtGerade || (holtGerade = punkteHolen().finally(() => { holtGerade = null; }));
+}
+async function punkteHolen() {
+  for (;;) {
+    let t = tourOffen();
+    if (!t || !t.weg || !t.dienst) return;
+    const a = await huelle('tourPunkte', { ab: t.nr || 0 }), punkte = a.punkte || [];
+    t = tourOffen();
+    if (!t || !t.weg) return;
+    punkte.forEach(q => {
+      if (q.n <= (t.nr || 0)) return;
+      t.nr = q.n;
+      punktDazu(t, { latitude: q.lat, longitude: q.lon, accuracy: q.genau, altitude: q.hoehe, altitudeAccuracy: q.hoeheGenau }, q.t);
+    });
+    tourMerken(t);
+    if (punkte.length < 5000) {
+      if (!a.laeuft && !t.pausiert && !t.verboten) dienstStarten(); // vom System beendet: wieder aufnehmen
+      return;
+    }
+  }
 }
 function ortungFehler(f) {
   const t = tourOffen();
@@ -57,7 +105,7 @@ function ortungFehler(f) {
   tourTakt();
 }
 function tourOrtung(t) {
-  if (t.verboten) return 'Standort nicht erlaubt, nur die Zeit läuft. Erlauben kannst du ihn in den Einstellungen des Browsers.';
+  if (t.verboten) return 'Standort nicht erlaubt, nur die Zeit läuft. Erlauben kannst du ihn in den Einstellungen ' + (huelleDa() ? 'des Handys unter „Apps“.' : 'des Browsers.');
   if (t.pausiert) return 'Aufzeichnung angehalten';
   const luecke = t.luecke >= 60000 ? ' · ' + Math.round(t.luecke / 60000) + ' Min unterbrochen' : '';
   return (ortGuete ? 'GPS ' + ortGuete : 'GPS sucht …') + luecke;
@@ -77,10 +125,24 @@ function tourWachLos() { if (tourSperre) tourSperre.release().catch(() => {}); t
 function aufzeichnungLaufen() {
   const t = tourOffen();
   if (!t || !t.weg || t.pausiert) return;
+  if (huelleDa()) {
+    if (dienstUhr) return;
+    dienstStarten();
+    dienstUhr = setInterval(() => { if (document.visibilityState === 'visible') huellePunkteHolen().then(tourTakt).catch(() => {}); }, 2000);
+    return;
+  }
   if (!ortungStop) ortungStop = ortungStarten(punktNehmen, ortungFehler);
   tourWachHalten();
 }
-function aufzeichnungAus() {
+// fertig = die Tour ist zu Ende, sonst nur angehalten
+function aufzeichnungAus(fertig) {
+  if (huelleDa()) {
+    clearInterval(dienstUhr);
+    dienstUhr = 0;
+    huelleStill(fertig ? 'tourLeeren' : 'tourPause');
+    ortGuete = '';
+    return;
+  }
   if (ortungStop) ortungStop();
   ortungStop = null;
   ortGuete = '';
@@ -89,7 +151,7 @@ function aufzeichnungAus() {
 // Die App war weg (gesperrt, andere App, geschlossen): merken, dass ein Stück fehlt
 function tourUnterbrochen(seit) {
   const t = tourOffen();
-  if (!t || !t.weg || t.pausiert || !seit || Date.now() - seit < 20000) return;
+  if (huelleDa() || !t || !t.weg || t.pausiert || !seit || Date.now() - seit < 20000) return;
   t.luecke = (t.luecke || 0) + Date.now() - seit;
   t.riss = true;
   tourMerken(t);
@@ -143,6 +205,7 @@ document.addEventListener('visibilitychange', () => {
   tourUnterbrochen(verstecktSeit);
   verstecktSeit = 0;
   if (ortungStop) tourWachHalten(); // die Sperre fällt beim Verlassen weg
+  if (dienstUhr) huellePunkteHolen().then(tourTakt).catch(() => {});
   tourTakt();
 });
 window.addEventListener('pagehide', () => { const t = tourOffen(); if (t && t.weg) { t.zuletztDa = Date.now(); tourMerken(t); } });

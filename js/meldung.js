@@ -28,11 +28,13 @@
     const warBedient = bedient;
     if (gemerkt) return;
     gemerkt = true;
+    const ohne = window.ohneMeldung;
+    window.ohneMeldung = false;
     queueMicrotask(() => {
       gemerkt = false;
       const vorher = letzter;
       letzter = JSON.stringify(S());
-      if (!warBedient) return;
+      if (!warBedient || ohne) return;
       const alt = vergleich(vorher), neu = vergleich(letzter);
       if (JSON.stringify(alt) !== JSON.stringify(neu)) zeigen(beschreibe(alt, neu), vorher);
     });
@@ -46,8 +48,10 @@
     let x;
     // die Fragen beim ersten Start sind keine versehentliche Änderung
     if ((!e1.nameGefragt && e2.nameGefragt) || (!e1.belastungGefragt && e2.belastungGefragt)) return '';
-    // eine neue Tour zeigt ihre eigene Rückmeldung; „Rückgängig“ würde hier die Aufzeichnung verwerfen
-    if (neu.verlauf.length > alt.verlauf.length) return neu.verlauf.filter(x => x.tour).length > alt.verlauf.filter(x => x.tour).length ? '' : 'Einheit eingetragen';
+    if (neu.verlauf.length > alt.verlauf.length) {
+      const da = new Set(alt.verlauf.map(e => e.id)), dazu = neu.verlauf.filter(e => !da.has(e.id));
+      return dazu.length === 1 ? 'Eingetragen: ' + dazu[0].einheit.replace(/^Zwischendurch: /, '') : 'Einheit eingetragen';
+    }
     if (neu.verlauf.length < alt.verlauf.length) return 'Aus dem Verlauf genommen';
     if ((x = dazu(e1.ignoriert, e2.ignoriert)).length) return name(x[0]) + ' kommt künftig nicht mehr';
     if ((x = dazu(e2.ignoriert, e1.ignoriert)).length) return name(x[0]) + ' wird wieder verwendet';

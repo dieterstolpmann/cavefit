@@ -87,7 +87,8 @@ const haltungVon = id => Object.keys(HALTUNG).find(h => HALTUNG[h].includes(id))
 
 // ---------- Dehnübungen (Wunsch vom 25.12.) ----------
 GRUPPEN.push('Dehnen');
-const D = (id, name, kurz, achten, nach, meiden) => Object.assign(U(id, 5, name, kurz, achten, 'Halten', ['nur leicht, 20 Sekunden', '30 Sekunden', '45 Sekunden, zweimal'], meiden), { nach });
+// Alle außer „Knie zur Brust“ sind einseitig: erst die eine, dann die andere Seite.
+const D = (id, name, kurz, achten, nach, meiden) => Object.assign(U(id, 5, name, kurz, achten, id === 'dehn-ruecken' ? 'Halten' : 'Halten, Seitenwechsel', ['nur leicht, 20 Sekunden', '30 Sekunden', '45 Sekunden, zweimal'], meiden), { nach });
 UEBUNGEN.push(
   D('dehn-waden', 'Waden an der Wand', 'Hände an die Wand, ein Bein zurückstellen und die Ferse in den Boden drücken.', ['Hinteres Bein gestreckt, Ferse bleibt unten', 'Beide Fußspitzen zeigen nach vorn', 'Nicht wippen'], ['rad','wandern']),
   D('dehn-vorne', 'Oberschenkel vorn', 'Im Stehen einen Fuß zum Gesäß ziehen.', ['Knie zeigen nach unten und bleiben nah beieinander', 'Becken leicht nach vorn schieben, kein Hohlkreuz', 'An Wand oder Stuhl festhalten'], ['rad','wandern'], ['knie']),

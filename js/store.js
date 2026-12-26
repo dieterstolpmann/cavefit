@@ -17,6 +17,17 @@ function verlaufZusammen(a, b) {
   [...a, ...b].forEach(e => { if (!gesehen.has(e.id)) { gesehen.add(e.id); liste.push(e); } });
   return liste.sort((x, y) => (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : 0));
 }
+// Lässt sich nicht speichern (voll oder gesperrt), muss das zu sehen sein, sonst gehen Einträge still verloren
+function speicherFehler() {
+  if (document.getElementById('speicherfehler') || !document.body) return;
+  const kasten = document.createElement('div');
+  kasten.id = 'speicherfehler';
+  kasten.className = 'speicherfehler';
+  kasten.setAttribute('role', 'alert');
+  kasten.textContent = 'Speichern geht gerade nicht (Speicher voll oder gesperrt). Sichere deine Daten: Menü, „Daten sichern und laden“. Tippen schließt den Hinweis.';
+  kasten.addEventListener('click', () => kasten.remove());
+  document.body.appendChild(kasten);
+}
 // Name: ohne Steuerzeichen, höchstens 30 Zeichen
 function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 30); }
 
@@ -55,7 +66,7 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
   window.store = {
     daten,
     sichern() {
-      try { localStorage.setItem(SCHLUESSEL, JSON.stringify(store.daten)); } catch (e) { /* Speicher voll oder gesperrt */ }
+      try { localStorage.setItem(SCHLUESSEL, JSON.stringify(store.daten)); } catch (e) { speicherFehler(); }
     },
     vorgabe
   };
