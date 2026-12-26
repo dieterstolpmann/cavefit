@@ -22,7 +22,7 @@ function folgeAnlegen(name, uebungId) {
 
 // Auf der Startseite: womit soll „Heute“ laufen?
 function folgeWahlLeiste() {
-  const mitVideo = sichtbareVideos().length > 0;
+  const mitVideo = E().youtube && sichtbareVideos().length > 0;
   if (!folgen().length && !mitVideo) return '';
   const jetzt = (mitVideo && S().folgeWahl === VIDEO_WAHL) || folgeVon(S().folgeWahl) ? S().folgeWahl : '';
   // Standard (stellt die App selbst zusammen) und YouTube stehen immer vorn und haben eigene Farben, der Rest lässt sich ziehen

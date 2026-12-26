@@ -68,7 +68,7 @@ function ansage(text) {
 let perTab = false;
 document.addEventListener('pointerdown', () => { perTab = false; }, true);
 function tasteFuerAblauf(e) {
-  if (!lauf || lauf.fertig || e.ctrlKey || e.altKey || e.metaKey || (e.key !== ' ' && e.key !== 'Enter')) return false;
+  if (!lauf || lauf.pruefen || lauf.fertig || e.ctrlKey || e.altKey || e.metaKey || (e.key !== ' ' && e.key !== 'Enter')) return false;
   if (document.querySelector('dialog[open]')) return false;
   // nur Knöpfe im Ablauf selbst: ein angewählter Knopf der Seite dahinter (z. B. „Start“) darf nicht erneut auslösen
   return !(perTab && ablaufEl().contains(e.target) && e.target.closest('button'));
@@ -146,7 +146,7 @@ function fingerWeg(e) {
   if (!lauf.fertig) stand();
 }
 document.addEventListener('touchstart', e => {
-  if (!lauf || lauf.fertig || !ablaufEl().contains(e.target) || e.target.closest('.unten, .zu')) return;
+  if (!lauf || lauf.pruefen || lauf.fertig || !ablaufEl().contains(e.target) || e.target.closest('.unten, .zu')) return;
   // am berührten Element selbst lauschen: so kommt das Loslassen auch an, wenn die Seite inzwischen neu gezeichnet wurde
   e.target.addEventListener('touchend', fingerWeg, { once: true });
   e.target.addEventListener('touchcancel', fingerWeg, { once: true });
@@ -171,7 +171,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function ablaufStarten(schritte, titel) {
   ablaufStoppen();
   if (!schritte.length) return;
-  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, einh: {}, einzeln: {}, stimmung: '', urteil: '' };
+  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, einh: {}, einzeln: {}, streich: {}, weg: {}, anfang: {}, stimmung: '', urteil: '' };
   lauf.uhr = setInterval(tick, 1000);
   tonAn();
   ablaufEl().hidden = false;
@@ -183,7 +183,7 @@ function ablaufStoppen() {
   stille();
   lauf = null;
   const el = ablaufEl();
-  if (el) { el.hidden = true; el.innerHTML = ''; delete el.dataset.phase; }
+  if (el) { el.hidden = true; el.innerHTML = ''; delete el.dataset.phase; delete el.dataset.atem; }
   wachLoesen();
 }
 
@@ -335,6 +335,14 @@ function ablaufDetails(id) {
   stand();
   uebungFenster(id);
 }
+// Bei Übungen mit Seitenwechsel: ist die zweite Seite dran? Dann wird das Bild gespiegelt.
+const zweiteSeite = st => st.typ === 'uebung' && !!st.seiten && (st.art === 'zaehlen' ? lauf.zahl >= st.wert / 2 : lauf.s >= st.dur / 2);
+// Atemübungen: Farbe und Kreis folgen dem Atem (4 Sekunden ein, 6 aus)
+function atemStand() {
+  const st = lauf && lauf.schritte[lauf.i], el = ablaufEl();
+  if (st && st.typ === 'uebung' && st.art === 'atem') el.dataset.atem = lauf.s % 10 < 4 ? 'ein' : 'aus';
+  else delete el.dataset.atem;
+}
 // Nur Zahl, Ring und Hinweis aktualisieren, damit die Knöpfe beim Tippen stehen bleiben
 function stand() {
   const st = lauf.schritte[lauf.i], a = anzeige();
@@ -347,7 +355,10 @@ function stand() {
   if (lauf.halt) stille();
   document.getElementById('satz').textContent = satzText();
   document.getElementById('balken').innerHTML = balkenTeile();
+  const bild = ablaufEl().querySelector('.lauf-bild img');
+  if (bild) bild.classList.toggle('gespiegelt', zweiteSeite(st));
   ablaufEl().dataset.phase = phaseJetzt();
+  atemStand();
   const zaehlPlatz = document.getElementById('ring');
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
@@ -369,8 +380,11 @@ function ablaufZeichnen() {
   const kopfText = k ? 'Übung ' + k + ' von ' + K : '';
   let titel = name;
   if (bereit) titel = 'Gleich: ' + name;
-  if (st.typ === 'pause') titel = st.ende ? 'Erholung' : 'Pause';
+  // in der Satzpause bleibt der Name der Übung stehen, „Kurz ausruhen“ steht schon im Kreis
+  const titelUe = st.typ === 'pause' ? (st.ende ? null : ueber(st.id) || null) : ue;
+  if (st.typ === 'pause') titel = titelUe ? titelUe.name : st.ende ? 'Erholung' : 'Pause';
   const details = ue ? ' data-a="ablauf-info" data-arg="' + sauber(ue.id) + '" aria-haspopup="dialog"' : '';
+  const titelDetails = titelUe ? ' data-a="ablauf-info" data-arg="' + sauber(titelUe.id) + '" aria-haspopup="dialog"' : '';
   el.innerHTML = '<div class="ablauf-kopf"><span>' + kopfText + '</span>'
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
     + '<div class="ablauf-mitte lauf-mitte"><div class="lauf-bild">'
@@ -379,7 +393,7 @@ function ablaufZeichnen() {
     + '</div><div class="lauf-info">'
     + kreis
     + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
-    + '<h2>' + (ue ? '<button type="button" class="ablauf-antippen"' + details + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
+    + '<h2>' + (titelUe ? '<button type="button" class="ablauf-antippen"' + titelDetails + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
     + '<p id="satz">' + satzText() + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
     + '</div></div>'
@@ -388,22 +402,26 @@ function ablaufZeichnen() {
     + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'
     + '<button type="button" class="neben symbol" data-a="ueberspringen" aria-label="Überspringen" title="Überspringen">' + SYM_UEBERSPRINGEN + '</button></div>'
     + '</div>';
-  const pause = document.getElementById('pausenbild');
+  const pause = document.getElementById('pausenbild'), figur = E().figur;
   // Noch kein passendes Pausenbild: dann das Bild der laufenden Übung (dafür gilt der Ersatz aus app.js)
   if (pause) pause.addEventListener('error', () => {
     const u = ueber(st.id);
     if (!u || u.eigen) return pause.remove();
     pause.dataset.bild = u.id;
-    pause.dataset.figur = E().figur;
-    pause.src = 'img/uebungen/' + u.id + '-' + E().figur + '.jpg';
+    pause.dataset.figur = figur;
+    pause.src = 'img/uebungen/' + u.id + '-' + figur + '.jpg';
   }, { once: true });
   haltKnopf();
   el.dataset.phase = phaseJetzt();
+  // beim Atmen klein beginnen und dann mit dem ersten Einatmen wachsen
+  if (st.typ === 'uebung' && st.art === 'atem') { el.dataset.atem = 'aus'; requestAnimationFrame(() => requestAnimationFrame(atemStand)); }
+  else delete el.dataset.atem;
 }
 
 function fertigZeigen() {
   const el = ablaufEl(), oben = el.scrollTop;
   lauf.fertig = true;
+  delete el.dataset.atem;
   delete el.dataset.phase;
   clearInterval(lauf.uhr);
   wachLoesen();
@@ -411,18 +429,20 @@ function fertigZeigen() {
   const wahl = (feld, werte) => '<div class="wahl ablauf-wahl" role="group">' + werte.map(([w, l]) =>
     '<button type="button" data-a="' + feld + '" data-wert="' + w + '"' + (lauf[feld] === w ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</div>';
   // Alle Übungen dieser Einheit (auch übersprungene): einfacher / schwieriger, ignorieren, Favorit
-  const ids = [...new Set(lauf.schritte.filter(s => s.typ === 'uebung').map(s => s.id))];
-  const rahmen = ['marschieren', 'atmen'];
+  const ids = [...new Set(lauf.schritte.filter(s => s.typ === 'uebung').map(s => s.id))].filter(id => !lauf.weg[id]);
+  // Aufwärmen und Ausklang bleiben immer gleich, darum gibt es dort kein − und +
+  const rahmen = { marschieren: 'Aufwärmen', atmen: 'Ausklang' };
   const zeilen = ids.map(id => {
     const u = ueber(id), st = lauf.schritte.find(s => s.typ === 'uebung' && s.id === id);
     if (!u || !st) return '';
-    const ign = ignoriert(id), fav = favorit(id), fest = rahmen.includes(id);
+    const ign = ignoriert(id), fav = favorit(id), fest = !!rahmen[id];
     const menge = (st.n > 1 ? st.n + ' × ' : '') + st.wert + (st.art === 'zaehlen' ? ' Wdh.' : ' s');
     const knopf = (klasse, a, name, inhalt, extra) => '<button type="button" class="rund ' + klasse + '" data-a="' + a + '" data-arg="' + sauber(id) + '" aria-label="' + name + '" title="' + name + '"' + (extra || '') + '>' + inhalt + '</button>';
-    return '<div class="nach-zeile' + (ign ? ' ign' : '') + '"><span class="m"><b>' + sauber(u.name) + '</b><small>' + (ign ? 'ignoriert' : menge + (lauf.einzeln[id] ? ' · angepasst' : '')) + '</small></span>'
+    return '<div class="nach-zeile' + (ign ? ' ign' : '') + '"><span class="m"><b>' + sauber(u.name) + '</b><small>'
+      + (ign ? 'kommt künftig nicht mehr' : menge + (fest ? ' · ' + rahmen[id] : '') + (lauf.einzeln[id] ? ' · angepasst' : '')) + '</small></span>'
       + (fest || ign ? '' : knopf('', 'schwer', 'Einfacher', '−', ' data-d="-1"') + knopf('', 'schwer', 'Schwieriger', '+', ' data-d="1"'))
       + (ign ? '' : knopf(fav ? 'an' : '', 'fav', fav ? 'Favorit entfernen' : 'Als Favorit merken', '★'))
-      + '<button type="button" class="neben nach-ign" data-a="ignorieren" data-arg="' + sauber(id) + '">' + (ign ? 'Wieder verwenden' : 'Ignorieren') + '</button></div>';
+      + knopf('nach-ign', 'ignorieren', ign ? 'Rückgängig: wieder verwenden' : 'Künftig weglassen', ign ? '↻' : '×') + '</div>';
   }).join('');
   el.innerHTML = '<div class="ablauf-kopf"><span></span><span></span></div>'
     + '<div class="ablauf-mitte"><div class="ring" style="--teil:1"><span>✓</span></div>'
@@ -436,10 +456,25 @@ function fertigZeigen() {
     + '<div class="unten"><button type="button" class="gross" data-a="speichern">Speichern</button></div>';
   el.scrollTop = oben;
 }
+// Werte einer Übung, so wie sie gespeichert sind
+const stufeStand = id => JSON.stringify([(S().anpassung || {})[id], (S().stufen || {})[id]]);
 // Nach der Einheit: Übung anpassen, ignorieren oder als Favorit; nur das Abschlussbild wird neu gezeichnet
 function nachBewerten(d) {
-  if (d.a === 'schwer') { schwieriger(d.arg, Number(d.d)); lauf.einzeln[d.arg] = true; }
-  else if (d.a === 'ignorieren') E().ignoriert = ignoriert(d.arg) ? E().ignoriert.filter(x => x !== d.arg) : [...(E().ignoriert || []), d.arg];
+  if (d.a === 'schwer') {
+    if (!(d.arg in lauf.anfang)) lauf.anfang[d.arg] = stufeStand(d.arg); // für „Rückgängig“
+    schwieriger(d.arg, Number(d.d));
+    lauf.einzeln[d.arg] = true;
+  }
+  else if (d.a === 'ignorieren') {
+    // gilt sofort; die Zeile bleibt 5 Sekunden durchgestrichen (mit ↻ zurücknehmbar) und verschwindet dann
+    clearTimeout(lauf.streich[d.arg]);
+    if (ignoriert(d.arg)) E().ignoriert = E().ignoriert.filter(x => x !== d.arg);
+    else {
+      E().ignoriert = [...(E().ignoriert || []), d.arg];
+      const dieser = lauf;
+      lauf.streich[d.arg] = setTimeout(() => { if (lauf !== dieser) return; lauf.weg[d.arg] = true; fertigZeigen(); }, 5000);
+    }
+  }
   else if (d.a === 'fav') E().favoriten = favorit(d.arg) ? E().favoriten.filter(x => x !== d.arg) : [...(E().favoriten || []), d.arg];
   store.sichern();
   fertigZeigen();

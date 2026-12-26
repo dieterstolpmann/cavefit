@@ -35,6 +35,9 @@ function zeichne() {
   leisteEinpassen();
   const unterseite = !HAUPT.includes(ort.seite);
   const frage = document.getElementById('frage');
+  // auf „Heute“ steht das Datum hinter der Überschrift, die Hilfe liegt im Menü
+  frage.hidden = ort.seite === 'heute';
+  frage.closest('.kopf').classList.toggle('heute', ort.seite === 'heute');
   frage.dataset.a = unterseite ? 'zurueck' : 'frage';
   frage.innerHTML = unterseite ? sym('zurueck') : '?';
   frage.setAttribute('aria-label', unterseite ? 'Zurück' : 'Hilfe');
@@ -53,7 +56,7 @@ function losStarten(quelle, arg) {
   }
   wegAlleAnwenden();
   const h = heuteAufbau();
-  if (h.art === 'video') return window.open(h.link, '_blank', 'noopener');
+  if (h.art === 'video') { videoMerken(videoId(h.link)); return window.open(h.link, '_blank', 'noopener'); }
   ablaufStarten(h.schritte, h.name);
 }
 function einzelStarten(id) {
@@ -96,6 +99,7 @@ document.addEventListener('click', e => {
     case 'zurueck': return zurueck();
     case 'info': return uebungFenster(d.arg);
     case 'frage': return gehe('hilfe');
+    case 'pruefen': return pruefStarten();
     case 'los': return losStarten(d.quelle, d.arg);
     case 'einzel': return einzelStarten(d.arg);
     case 'heute-weg': return wegFrage(d.arg);
@@ -113,8 +117,8 @@ document.addEventListener('click', e => {
     case 'folge-neu': { const f = folgeAnlegen(''); store.sichern(); return gehe('folge', f.id); }
     case 'folge-wahl': S().folgeWahl = d.arg; break;
     // nicht sofort neu zeichnen: ein entfernter Link würde sich nicht mehr öffnen
-    case 'video-auf': S().videoTag = { datum: heuteISO(), id: d.arg }; store.sichern(); setTimeout(zeichne, 400); return;
-    case 'video-geschafft': videoGeschafft(d.arg); break;
+    case 'video-auf': videoMerken(d.arg); S().videoTag = { datum: heuteISO(), id: d.arg }; store.sichern(); setTimeout(zeichne, 400); return;
+    case 'video-geschafft': return videoFrage(d.arg);
     case 'video-zurueck': videoZurueck(d.arg); break;
     case 'video-filter': videoFilter = Number(d.arg); return zeichne();
     case 'video-aus': videoAusblenden(d.arg); break;
@@ -416,7 +420,7 @@ function datenPruefen(text) {
   if ([0, ...PAUSEN].includes(e.erholung)) einst.erholung = e.erholung;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
-  ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'ansage', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
+  ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'ansage', 'feuerwerk', 'wach', 'startbild', 'youtube'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
   if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
   if (Array.isArray(e.meiden)) einst.meiden = e.meiden.filter(m => Object.keys(BESCHWERDEN).includes(m));
   // Neue Einstellungen: fehlen sie (ältere Sicherung), bleibt, was auf diesem Gerät steht

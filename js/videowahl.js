@@ -62,16 +62,70 @@ const videoAuf = (id, klasse, inhalt, name) => '<a class="' + klasse + '" href="
   + (name ? ' aria-label="' + sauber(name) + '"' : '') + '>' + inhalt + '</a>';
 
 // ---------- Als Tagesprogramm ----------
-const videoEintrag = v => S().verlauf.find(e => e.datum === heuteISO() && e.einheit === ('Video: ' + v.titel).slice(0, 80));
-function videoGeschafft(id) {
-  const v = videoFinden(id);
-  if (!v || videoEintrag(v)) return;
-  S().verlauf.push({ id: neueKennung(), datum: heuteISO(), einheit: ('Video: ' + v.titel).slice(0, 80), sekunden: v.sek, stimmung: '', urteil: '', uebungen: [] });
+// Auch ein eigener Link aus dem Wochenplan zählt, obwohl Titel und Länge dann unbekannt sind
+const videoAngaben = id => videoFinden(id) || (/^[\w-]{11}$/.test(id || '') ? { id, titel: 'Dein YouTube-Video', sek: 0 } : null);
+const videoEintrag = (v, datum = heuteISO()) => S().verlauf.find(e => e.datum === datum && e.einheit === ('Video: ' + v.titel).slice(0, 80));
+function videoGeschafft(id, datum, stimmung, sekunden) {
+  const v = videoAngaben(id);
+  if (!v || videoEintrag(v, datum)) return;
+  S().verlauf.push({ id: neueKennung(), datum, einheit: ('Video: ' + v.titel).slice(0, 80), sekunden, stimmung, urteil: '', uebungen: [] });
 }
 function videoZurueck(id) {
-  const v = videoFinden(id), e = v && videoEintrag(v);
+  const v = videoAngaben(id), e = v && videoEintrag(v);
   if (e) S().verlauf = S().verlauf.filter(x => x !== e);
 }
+
+// ---------- Nach dem Video: fragen, ob es für den Tag zählt ----------
+const VIDEO_OFFEN = 'cavefit.videoOffen'; // nur auf diesem Gerät, gehört nicht zu den Daten
+let videoWarWeg = false;
+function videoMerken(id) {
+  try { localStorage.setItem(VIDEO_OFFEN, JSON.stringify({ id, datum: heuteISO(), seit: Date.now() })); } catch (e) { /* dann ohne Nachfrage */ }
+  videoWarWeg = false;
+}
+function videoGemerkt() { try { return JSON.parse(localStorage.getItem(VIDEO_OFFEN)); } catch (e) { return null; } }
+function videoVergessen() { try { localStorage.removeItem(VIDEO_OFFEN); } catch (e) { /* egal */ } }
+function videoFrage(id, datum = heuteISO()) {
+  const v = videoAngaben(id);
+  if (!v || lauf || document.querySelector('dialog[open]')) return;
+  if (document.getElementById('splash')) return setTimeout(videoNachfragen, 500); // erst das Startbild, dann die Frage
+  if (videoEintrag(v, datum)) return videoVergessen();
+  const d = document.createElement('dialog');
+  d.className = 'namen videofrage';
+  d.setAttribute('aria-labelledby', 'video-titel');
+  d.innerHTML = '<h2 id="video-titel">Hast du mitgemacht?</h2><p>' + sauber(v.titel) + (v.sek ? ' · ' + videoMinuten(v) : '') + '</p>'
+    + (v.sek ? '' : '<p><label>Wie viele Minuten?<input class="eingabe" type="number" inputmode="numeric" min="1" max="240" value="10"></label></p>')
+    + '<p>Wie fühlst du dich?</p><div class="wahl" role="group">' + [['frisch', 'Frisch'], ['gut', 'Gut'], ['muede', 'Müde']].map(([w, l]) => '<button type="button" data-w="' + w + '" aria-pressed="false">' + l + '</button>').join('') + '</div>'
+    + '<button type="button" class="gross" data-ja>Ja, für ' + (datum === heuteISO() ? 'heute' : 'gestern') + ' eintragen</button>'
+    + '<button type="button" class="neben" data-nein>Nein, nicht mitgemacht</button>';
+  let stimmung = '';
+  d.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => {
+    stimmung = stimmung === b.dataset.w ? '' : b.dataset.w;
+    d.querySelectorAll('[data-w]').forEach(x => { const an = x.dataset.w === stimmung; x.classList.toggle('an', an); x.setAttribute('aria-pressed', an); });
+  }));
+  d.querySelector('[data-ja]').addEventListener('click', () => {
+    const feld = d.querySelector('input');
+    videoGeschafft(v.id, datum, stimmung, v.sek || 60 * Math.min(240, Math.max(1, Math.round(Number(feld.value)) || 10)));
+    store.sichern();
+    d.close();
+    zeichne();
+  });
+  d.querySelector('[data-nein]').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => { videoVergessen(); d.remove(); });
+  document.body.appendChild(d);
+  d.showModal();
+}
+// Zurück in der App (oder neu geladen, während das Video lief): nachfragen
+function videoNachfragen() {
+  const o = videoGemerkt();
+  if (!o || !videoWarWeg) return;
+  if (Date.now() - o.seit > 24 * 3600e3) return videoVergessen();
+  videoFrage(o.id, o.datum);
+}
+const videoWeggehen = () => { if (videoGemerkt()) videoWarWeg = true; };
+document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? videoWeggehen() : videoNachfragen()));
+window.addEventListener('blur', videoWeggehen);
+window.addEventListener('focus', videoNachfragen);
+window.addEventListener('load', () => setTimeout(() => { videoWeggehen(); videoNachfragen(); }, 800));
 
 // Inhalt der großen Karte auf „Heute“
 function videoHero(h) {
@@ -81,8 +135,8 @@ function videoHero(h) {
     + (id ? videoAuf(id, 'vlink', videoBild(id, 'gross-bild'), 'Video öffnen') : '')
     + (v ? (h.video ? '' : '<p><b>' + sauber(v.titel) + '</b></p>') + '<p>' + videoInfo(v) + (v.kurz ? '<br>' + sauber(v.kurz) : '') + '</p>' : '<p>Dein eingetragenes YouTube-Video für heute.</p>')
     + (vorsicht.length ? '<p class="vorsicht">Heute lieber vorsichtig: ' + vorsicht.join(', ') + '</p>' : '')
-    + '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer"' + (v ? ' data-a="video-auf" data-arg="' + sauber(v.id) + '"' : '') + '>Video öffnen</a>'
-    + (v ? videoKnopf(v) : '')
+    + '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer"' + (v || id ? ' data-a="video-auf" data-arg="' + sauber(v ? v.id : id) + '"' : '') + '>Video öffnen</a>'
+    + (v || id ? videoKnopf(v || videoAngaben(id)) : '')
     + '<button type="button" class="neben" data-a="gehe" data-seite="videos">Anderes Video wählen</button>';
 }
 

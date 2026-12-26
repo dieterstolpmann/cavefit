@@ -24,7 +24,7 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
   const SCHLUESSEL = 'cavefit.daten';
   const vorgabe = () => ({
     einstellungen: { dauer: 10, ziel: 3, trainingstage: [0, 2, 4], pause: 10, satzpause: 10, erholung: 10, zaehlweise: 'tippen', aufwaermen: true,
-      ton: true, tonLos: true, tonPause: true, tonEnde: true, tonZaehl: true, ansage: false, feuerwerk: true, wach: true, startbild: true, figur: 'frau', meiden: [], ignoriert: [], name: '', nameGefragt: false,
+      ton: true, tonLos: true, tonPause: true, tonEnde: true, tonZaehl: true, ansage: false, feuerwerk: true, wach: true, startbild: true, youtube: true, figur: 'frau', meiden: [], ignoriert: [], name: '', nameGefragt: false,
       lautstaerke: 60, trainingsziel: 'keins', maxUebungen: 5, belastung: { knien: 'ok', springen: 'ok', haende: 'ok', fuss: 'ok', einbein: 'ok', hocke: 'ok' }, belastungGefragt: false, favoriten: [] },
     verlauf: [],    // { id, datum, einheit, sekunden, stimmung, urteil, uebungen: [{ id, wert }] }
     archiv: [],     // Verlauf aus der Zeit vor dem Zurücksetzen (wiederherstellbar), gleiche Form wie verlauf

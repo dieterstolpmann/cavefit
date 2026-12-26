@@ -74,11 +74,15 @@ const UEBUNGEN = [
     ['Schultern bleiben locker', 'Nichts erzwingen', 'Bei Schwindel normal weiteratmen'], 'Atemtakt', ['4 ein, 4 aus', '4 ein, 6 aus', '4 ein, 8 aus'])
 ];
 
-// Haltung für das Pausenbild: wer sitzt oder liegt, ruht auch so. Alle übrigen Übungen sind im Stehen.
+// Haltung für das Pausenbild (img/uebungen/pause-<haltung>-<figur>.jpg): man ruht so, wie man gerade übt.
+// Alle übrigen Übungen sind im Stehen (pause-<figur>.jpg).
 const HALTUNG = {
-  sitzen: ['atmen', 'nacken', 'katze', 'kind', 'hund', 'vierfuessler', 'plank', 'plank-saege', 'seitstuetz', 'liegestuetz', 'superman', 'dips', 'dehn-huefte'],
-  liegen: ['situps', 'crunch', 'kaefer', 'beinheben', 'bruecke', 'dehn-po', 'dehn-ruecken']
+  sitzen: ['atmen', 'nacken'], // Schneidersitz
+  angezogen: ['situps', 'seitstuetz', 'dips'], // Sitzen mit angezogenen Beinen
+  knien: ['katze', 'vierfuessler', 'kind', 'hund', 'plank', 'plank-saege', 'liegestuetz', 'superman', 'dehn-huefte'], // Fersensitz
+  liegen: ['crunch', 'kaefer', 'beinheben', 'bruecke', 'dehn-po', 'dehn-ruecken'] // auf dem Rücken
 };
+const HALTUNGSNAMEN = { '': 'Stehen', sitzen: 'Schneidersitz', angezogen: 'Sitzen, Beine angezogen', knien: 'Fersensitz', liegen: 'Liegen' };
 const haltungVon = id => Object.keys(HALTUNG).find(h => HALTUNG[h].includes(id)) || '';
 
 // ---------- Dehnübungen (Wunsch vom 25.12.) ----------

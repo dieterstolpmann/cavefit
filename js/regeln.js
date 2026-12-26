@@ -401,9 +401,9 @@ function heutePlanung() {
   const tag = heuteTagIndex(), p = S().plan[tag];
   const f = folgeVon(S().folgeWahl);
   if (f) return { art: 'folge', tag, schritte: folgeSchritte(f), titel: f.name, name: f.name };
-  const v = S().folgeWahl === VIDEO_WAHL && videoHeute();
+  const v = E().youtube && S().folgeWahl === VIDEO_WAHL && videoHeute();
   if (v) return { art: 'video', tag, link: videoLink(v.id), video: v, titel: v.titel, name: v.titel };
-  if (p && p.art === 'video' && videoOk(p.video)) return { art: 'video', tag, link: p.video, titel: 'Dein Video für ' + WTAGE[tag], name: 'Video am ' + WTAGE[tag] };
+  if (E().youtube && p && p.art === 'video' && videoOk(p.video)) return { art: 'video', tag, link: p.video, titel: 'Dein Video für ' + WTAGE[tag], name: 'Video am ' + WTAGE[tag] };
   if (p && p.art !== 'video' && p.liste.length) return { art: 'plan', tag, schritte: einmalDauer() ? planAnpassen(tag, einmalDauer()) : planSchritte(tag), titel: 'Dein Plan für ' + WTAGE[tag], name: 'Plan am ' + WTAGE[tag] };
   const minuten = einmalDauer() || E().dauer;
   // freie Minutenzahl: das nächstgrößere Programm liefert die Übungen, gefüllt wird genau bis zur Dauer

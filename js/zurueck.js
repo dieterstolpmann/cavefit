@@ -13,6 +13,7 @@ function zurueckMerken() {
 function einenSchrittZurueck() {
   const dialog = document.querySelector('dialog[open]');
   if (dialog) return dialog.close();
+  if (lauf && lauf.pruefen) { ablaufStoppen(); return zeichne(); }
   if (lauf) {
     const frage = lauf.fertig ? 'Ohne Speichern schließen?' : 'Einheit abbrechen? Nichts wird gespeichert.';
     if (confirm(frage)) { ablaufStoppen(); zeichne(); }

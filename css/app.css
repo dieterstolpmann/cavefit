@@ -14,6 +14,8 @@ a { color:var(--akzent); }
 .kopf .t { flex:1; min-width:0; }
 .kopf h1 { margin:0; font-size:1.5rem; line-height:1.2; }
 .kopf small { display:block; color:var(--leise); }
+.kopf.heute .t { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.6rem; }
+.kopf .rund[hidden] { display:none; }
 .rund { width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:50%; border:1px solid var(--linie); background:var(--flaeche); font-weight:700; }
 .rund.zu { border:0; background:none; }
 .leiste button span { white-space:nowrap; }
@@ -133,6 +135,16 @@ td { text-align:right; }
 .ablauf[data-phase] { --boden:color-mix(in srgb, var(--phase) 17%, var(--grund)); background:var(--boden); transition:background-color .3s; }
 .ablauf[data-phase] .ring { background:conic-gradient(var(--phase) calc(var(--teil) * 1turn), var(--cover) 0); box-shadow:0 0 0 1px var(--linie); }
 .ablauf[data-phase] .ring > span { background:var(--boden); }
+/* Atemübungen: Einatmen blau und der Kreis wächst, Ausatmen orange und er wird kleiner */
+.ablauf[data-phase="aktiv"][data-atem="ein"] { --phase:#2e9bc4; --txt-atem:#155e7a; }
+.ablauf[data-phase="aktiv"][data-atem="aus"] { --phase:#d9773a; --txt-atem:#8a4310; }
+[data-thema="dunkel"] .ablauf[data-phase="aktiv"][data-atem="ein"] { --txt-atem:#9fd8f0; }
+[data-thema="dunkel"] .ablauf[data-phase="aktiv"][data-atem="aus"] { --txt-atem:#f5c29c; }
+.ablauf[data-phase="aktiv"][data-atem] { --boden:color-mix(in srgb, var(--phase) 30%, var(--grund)); transition:background-color .8s; }
+.ablauf[data-phase="aktiv"][data-atem] #hinweis, .ablauf[data-phase="aktiv"][data-atem] #satz { color:var(--txt-atem); }
+.ablauf[data-atem] .ring { transform:scale(.78); transition:transform 6s ease-in-out; }
+.ablauf[data-atem="ein"] .ring { transform:scale(1); transition:transform 4s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .ablauf[data-atem] .ring { transform:none; transition:none; } }
 .abfolge { list-style:none; margin:0; padding:.5rem 0; }
 .abfolge li { display:flex; justify-content:space-between; gap:.6rem; padding:.25rem .6rem; margin:.2rem 0; border-radius:8px; border-left:6px solid var(--phase); background:color-mix(in srgb, var(--phase) 18%, transparent); }
 .abfolge .bereit { --phase:#b9ad97; } .abfolge .ruhe { --phase:#ecb52f; } .abfolge .erholung { --phase:#9a86d6; } .abfolge .aktiv { --phase:#4c9a5b; }
@@ -240,13 +252,14 @@ body::before { content:""; position:fixed; left:50%; top:52%; width:min(120vw,56
 .nach { margin-top:1rem; }
 .nach-zeile { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; padding:.5rem 0; border-top:1px solid var(--linie); }
 .nach-zeile:first-child { border-top:0; }
-.nach-zeile .m { flex:1 1 9rem; min-width:0; text-align:left; }
+.nach-zeile .m { flex:1 0 100%; min-width:0; text-align:left; } /* Name über die ganze Breite, Knöpfe darunter */
 .nach-zeile b { display:block; font-weight:600; }
 .nach-zeile small { display:block; color:var(--leise); }
-.nach-zeile.ign { opacity:.6; }
+.nach-zeile.ign .m { opacity:.6; }
+.nach-zeile.ign b { text-decoration:line-through; }
+.nach-zeile .nach-ign { margin-left:auto; }
 .nach-zeile .rund { width:36px; height:36px; }
 .nach-zeile .rund.an { background:var(--knopf); color:var(--knopf-text); }
-.nach-ign { width:auto; margin-top:0; padding:.3rem .7rem; min-height:34px; font-size:.85rem; }
 dialog.fragebogen .breit { padding:.4rem 0; }
 
 /* Eingeklappte Menüabschnitte */
@@ -275,6 +288,32 @@ html:has(.bildkopf) { overscroll-behavior-x:none; }
 
 /* Pausenbild blasser: man sieht sofort, dass gerade Ruhe ist */
 .ablauf #pausenbild { opacity:.55; }
+
+/* zweite Seite: Bild gespiegelt. Debug: Erklärtext linksbündig */
+.ablauf img.gespiegelt { transform:scaleX(-1); }
+.ablauf .pruef-text { text-align:left; padding:0 26px; }
+.ablauf .pruef-text h2 { text-align:center; }
+.ablauf .pruef-text .figur { align-self:center; }
+.pruefpfeil { position:fixed; top:50%; transform:translateY(-50%); z-index:1; width:34px; height:52px; border-radius:10px; border:1px solid var(--linie); background:var(--flaeche); font-size:1.7rem; line-height:1; opacity:.8; }
+.pruefpfeil.zurueck { left:4px; }
+.pruefpfeil.weiter { right:4px; }
+.pruefreihe { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem; }
+.pruefreihe button { margin:0; padding:.6rem .2rem; font-size:.9rem; white-space:nowrap; }
+
+/* Meldung nach jeder Änderung, mit „Rückgängig“ */
+.meldung { position:fixed; top:calc(env(safe-area-inset-top) + 8px); left:50%; transform:translateX(-50%); z-index:60; width:max-content; max-width:min(92vw,440px);
+  display:flex; align-items:center; gap:.8rem; padding:.55rem .6rem .55rem 1rem; border-radius:14px; background:var(--text); color:var(--grund); text-align:left; box-shadow:0 4px 16px rgba(0,0,0,.35); animation:meldung-rein .25s ease-out; }
+.meldung button { flex:none; margin:0; width:auto; min-height:36px; padding:.35rem .8rem; border-radius:999px; border:1px solid currentColor; background:transparent; color:inherit; font-weight:700; }
+@keyframes meldung-rein { from { opacity:0; top:-40px; } }
+/* am Handy links, damit „Zurück“ oben rechts frei bleibt */
+@media (max-width:600px) { .meldung { left:8px; transform:none; max-width:calc(100vw - 72px); gap:.5rem; } }
+
+dialog.videofrage .wahl { margin-bottom:1rem; }
+
+/* Zahnrad oben rechts in der Karte auf „Heute“ */
+.heute.mit-zahnrad { position:relative; }
+.heute.mit-zahnrad h2 { padding:0 46px; }
+.heute-zahnrad { position:absolute; top:6px; right:6px; }
 
 /* Auswahl auf „Heute“: höchstens zwei Zeilen, dann seitlich schieben. Standard (automatisch) grün, YouTube rot. */
 :root[data-thema="hell"] { --txt-yt:#a3221c; }
