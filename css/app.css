@@ -269,3 +269,6 @@ details.klapp[open] > summary { margin-bottom:.4rem; }
 .video-fertig { padding:0 0 .6rem; text-align:center; }
 .video-fertig p { margin:0; font-weight:700; }
 .vorsicht, .heute p.vorsicht, .zeile small.vorsicht { font-weight:700; color:var(--txt-ruhe); }
+
+/* Übungsseite: seitliches Wischen wechselt die Übung, der Browser soll daraus kein „Seite zurück“ machen */
+html:has(.bildkopf) { overscroll-behavior-x:none; }

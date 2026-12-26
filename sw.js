@@ -2,7 +2,7 @@
 const LAGER = 'cavefit-030';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
   'css/geruest.css', 'css/app.css', 'css/gross.css',
-  'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/app.js', 'js/zurueck.js', 'js/splash.js',
+  'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/wischen.js', 'js/app.js', 'js/zurueck.js', 'js/splash.js',
   'daten/uebungen.js', 'daten/einheiten.js', 'daten/videos.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png',
 ];
