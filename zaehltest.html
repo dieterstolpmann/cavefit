@@ -35,10 +35,10 @@
   <p>Kann das Handy deine Kniebeugen mitzählen? Diese Seite probiert es aus. Es wird nichts hochgeladen, die Ergebnisse bleiben auf diesem Gerät.</p>
   <ol>
     <li>Ton laut stellen, dann unten auf <b>Start</b> tippen.</li>
-    <li>Handy in die <b>vordere Hosentasche</b> stecken (10 Sekunden Zeit).</li>
+    <li>Handy in die <b>vordere Hosentasche</b> stecken, Display vom Bein weg (10 Sekunden Zeit).</li>
     <li>Ruhig stehen, bis „Los“ kommt.</li>
     <li>Kniebeugen machen und selbst mitzählen. Die Seite stoppt nicht bei 10.</li>
-    <li>Danach ruhig stehen bleiben, bis „Fertig“ kommt. Erst dann das Handy herausnehmen.</li>
+    <li>Danach ruhig stehen bleiben, bis „Fertig“ kommt. Erst dann das Handy herausnehmen. Kommt nach 10 Sekunden kein „Fertig“: herausnehmen und den Knopf 2 Sekunden halten.</li>
   </ol>
   <p class="klein">Der Bildschirm wird schwarz und reagiert nicht auf Berührungen, damit der Stoff nichts auslöst.</p>
   <label>Empfindlichkeit
@@ -79,7 +79,7 @@ function winkelZwischen(a, b) {
 function neuerZaehler(stufe) {
   const grenze = STUFEN[stufe];
   let glatt = null, ruhe = null, zuletzt = null, fenster = [], weg = null, verlauf = [], seitRuhe = null;
-  const z = { anzahl: 0, phase: 'ruhe', winkel: 0, reps: [], knapp: [], luecken: [], kurve: [], start: null, ende: null };
+  const z = { anzahl: 0, phase: 'ruhe', winkel: 0, reps: [], knapp: [], luecken: [], verrutscht: [], kurve: [], start: null, ende: null };
 
   z.messen = function (t, vektor) {
     if (z.phase === 'fertig') return null;
@@ -122,6 +122,15 @@ function neuerZaehler(stufe) {
     const letzte = verlauf.filter(v => v[0] >= t - 1.5).map(v => v[1]);
     const still = Math.max(...letzte) - Math.min(...letzte) < 3;
     if (!weg && still) ruhe = ruhe.map((r, i) => r + Math.min(1, dt / 4) * (glatt[i] - r));
+
+    // 4 s ruhig, aber weit weg von der Ruhelage: das Handy ist verrutscht, also hier neu ansetzen
+    const lang = verlauf.filter(v => v[0] >= t - 4).map(v => v[1]);
+    if (weg && t - weg.t >= 4 && Math.max(...lang) - Math.min(...lang) < 4) {
+      if (weg.max >= grenze.unten && w < weg.max - 25) { z.anzahl++; z.reps.push([rund(weg.t - z.start), rund(t - weg.t), Math.round(weg.max)]); ereignis = 'rep'; }
+      z.verrutscht.push([rund(t - z.start), Math.round(w)]);
+      ruhe = glatt.slice(); weg = null; verlauf = [];
+      return ereignis;
+    }
 
     // Satzende: mindestens eine Wiederholung, dann 6 s aufrecht und ruhig
     const alle = verlauf.map(v => v[1]);
@@ -243,7 +252,7 @@ function beenden(wie) {
   liste.unshift({
     wann: new Date().toLocaleString('de-DE'), stufe: lauf.stufe, gezaehlt: z.anzahl, wirklich: null, ende: wie,
     jeSekunde: dauer > 0 ? Math.round(lauf.werte / dauer) : 0,
-    reps: z.reps, knapp: z.knapp, luecken: z.luecken, hinweise: lauf.hinweise, kurve: z.kurve,
+    reps: z.reps, knapp: z.knapp, luecken: z.luecken, verrutscht: z.verrutscht, hinweise: lauf.hinweise, kurve: z.kurve,
   });
   sichern(liste.slice(0, 10));
   aufraeumen();
