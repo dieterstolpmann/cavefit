@@ -11,7 +11,7 @@ Entwicklungsversion (0.2.0). Nur Deutsch.
 - **Name**: beim ersten Start erfragt (überspringbar), im Menü änderbar.
 - **Menü**: Einstellungen, Figur (Frau 1, Mann 1, Frau 2, Mann 2), Hilfe, Daten sichern und laden, Quellen und Lizenzen.
 
-Alle Daten bleiben auf dem Gerät (Browser-Speicher). Kein Konto, keine Werbung. Installierbar als App und offline nutzbar; nur der YouTube-Link braucht Netz.
+Alle Daten bleiben auf dem Gerät (Browser-Speicher). Kein Konto, keine Werbung. Installierbar als App und offline nutzbar; nur die YouTube-Videos samt Vorschaubildern brauchen Netz (diese lädt die App von Google, sobald Videos angezeigt werden).
 
 Gesundheitshinweis: CAVEfit ersetzt keinen ärztlichen Rat. Bei Beschwerden vorher ärztlich fragen.
 

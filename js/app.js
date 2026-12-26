@@ -1,6 +1,6 @@
 // Start und Steuerung: Seiten wechseln, Ereignisse verteilen, Sicherung laden und speichern, Bilder mit Ersatz.
 const SEITEN = {
-  folge: folgeSeite,
+  folge: folgeSeite, videos: videosSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
   plan: planSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
   hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
@@ -111,6 +111,14 @@ document.addEventListener('click', e => {
     case 'folge-dazu': return folgeFenster(d.arg);
     case 'folge-neu': { const f = folgeAnlegen(''); store.sichern(); return gehe('folge', f.id); }
     case 'folge-wahl': S().folgeWahl = d.arg; break;
+    // nicht sofort neu zeichnen: ein entfernter Link würde sich nicht mehr öffnen
+    case 'video-auf': S().videoTag = { datum: heuteISO(), id: d.arg }; store.sichern(); setTimeout(zeichne, 400); return;
+    case 'video-geschafft': videoGeschafft(d.arg); break;
+    case 'video-zurueck': videoZurueck(d.arg); break;
+    case 'video-filter': videoFilter = Number(d.arg); return zeichne();
+    case 'video-aus': videoAusblenden(d.arg); break;
+    case 'video-ein': videoEinblenden(d.arg); break;
+    case 'video-loeschen': if (!videoLoeschen(d.arg)) return; break;
     case 'folge-heute': S().folgeWahl = S().folgeWahl === d.arg ? '' : d.arg; break;
     case 'folge-los': { const f = folgeVon(d.arg); if (f) ablaufStarten(folgeSchritte(f), f.name); return; }
     case 'folge-raus': { const f = folgeVon(ort.arg); if (f) f.liste = f.liste.filter(x => x !== d.arg); break; }
@@ -203,6 +211,7 @@ document.addEventListener('change', e => {
     store.sichern(); return zeichne();
   }
   if (t.id === 'lautstaerke') { E().lautstaerke = Number(t.value); store.sichern(); klang('ende'); return zeichne(); }
+  if (t.id === 'videoNeuLink') return videoInfoHolen(t);
   if (t.id === 'trainingsziel') { E().trainingsziel = t.value; store.sichern(); return zeichne(); }
   if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
   if (t.id === 'folgeName') {
@@ -246,6 +255,11 @@ document.addEventListener('submit', e => {
     store.sichern();
     datenMeldung = name ? 'Dein Name ist gespeichert.' : 'Der Name ist leer und wurde entfernt.';
     return zeichne();
+  }
+  if (e.target.id === 'videoForm') {
+    e.preventDefault();
+    if (videoHinzufuegen(e.target)) { store.sichern(); zeichne(); window.scrollTo(0, 0); }
+    return;
   }
   if (e.target.id !== 'eigenForm') return;
   e.preventDefault();
@@ -489,8 +503,14 @@ function datenPruefen(text) {
   }
   const folgenNeu = (Array.isArray(d.folgen) ? d.folgen : []).filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{2,40}$/.test(f.id) && typeof f.name === 'string' && Array.isArray(f.liste))
     .slice(0, 50).map(f => ({ id: f.id, name: f.name.slice(0, 40), liste: [...new Set(f.liste.filter(bekannt))].slice(0, 40) }));
-  const folgeWahl = folgenNeu.some(f => f.id === d.folgeWahl) ? d.folgeWahl : '';
-  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, werteSnap } };
+  const folgeWahl = d.folgeWahl === VIDEO_WAHL || folgenNeu.some(f => f.id === d.folgeWahl) ? d.folgeWahl : '';
+  // Videos: fehlen sie (ältere Sicherung), bleibt, was auf diesem Gerät steht
+  const videoKennung = x => typeof x === 'string' && /^[\w-]{11}$/.test(x);
+  const zeit = x => (zahl(x, 0, 1e14) ? Math.round(x) : 0);
+  const videoWeg = Array.isArray(d.videoWeg) ? d.videoWeg.filter(x => x && videoKennung(x.id)).slice(0, 500).map(x => ({ id: x.id, aus: !!x.aus, am: zeit(x.am) })) : (S().videoWeg || []);
+  const videoEigene = Array.isArray(d.videoEigene) ? d.videoEigene.filter(x => x && videoKennung(x.id) && typeof x.titel === 'string' && zahl(x.min, 1, 240)).slice(0, 200)
+    .map(x => ({ id: x.id, g: [0, 1, 2].includes(x.g) ? x.g : 0, titel: x.titel.slice(0, 100), kanal: String(x.kanal || '').slice(0, 60), min: Math.round(x.min), am: zeit(x.am) })) : (S().videoEigene || []);
+  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
 }
 
 // ---------- Start ----------

@@ -9,7 +9,8 @@ const EIGENE_SYM = {
   dehnen: '<path d="M12 3v6M8 21l4-8 4 8M5 12l7-3 7 3"/>',
   zu: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  kreis: '<circle cx="12" cy="12" r="9"/>'
+  kreis: '<circle cx="12" cy="12" r="9"/>',
+  video: '<path d="M3 6h18v12H3zM10 9l5 3-5 3z"/>'
 };
 function svgZeichen(pfad, g) {
   const n = g || 22;
@@ -199,15 +200,14 @@ function uebungFenster(id) {
 function heuteSeite() {
   const h = heuteAufbau(), tag = heuteTagIndex();
   const minuten = Math.max(1, Math.round(dauerVon(h.schritte || []) / 60));
-  const start = h.art === 'video'
-    ? '<a class="gross" href="' + sauber(h.link) + '" target="_blank" rel="noopener noreferrer">Video öffnen</a>'
-    : '<button type="button" class="gross" data-a="los" data-quelle="heute">Los geht’s</button>';
+  const uebungsTeil = () => '<h2>' + sauber(h.titel) + '</h2>'
+    + '<p>Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() && h.art !== 'folge' ? ' Nur heute geändert.' : '') + '</p>'
+    + '<button type="button" class="gross" data-a="los" data-quelle="heute">Los geht’s</button>'
+    + '<button type="button" class="neben" data-a="gehe" data-seite="uebungen">Andere Einheit wählen</button>';
   const hero = karte('<div class="heute">'
     + (nameVon() ? '<p class="gruss">Hallo, ' + sauber(nameVon()) + '!</p>' : '')
-    + '<h2>' + sauber(h.titel) + '</h2>'
-    + '<p>' + (h.art === 'video' ? 'Dein eingetragenes YouTube-Video für heute.' : 'Etwa ' + minuten + ' Minuten, mit Vorlauf und Pausen.' + (einmalDauer() && h.art !== 'folge' ? ' Nur heute geändert.' : '')) + '</p>'
-    + start
-    + '<button type="button" class="neben" data-a="gehe" data-seite="uebungen">Andere Einheit wählen</button></div>');
+    + (h.art === 'video' ? videoHero(h) : uebungsTeil())
+    + '</div>');
   const weg = heuteWeg().length;
   const vorschau = h.art === 'video' ? '' : (h.art === 'folge' ? ab('Heute dran') : dauerKopf(h)) + karte(vorschauZeilen(h.schritte) || text('<p>Heute ist nichts übrig.</p>'))
     + (weg ? '<button type="button" class="neben" data-a="heute-zurueck">' + weg + ' weggelassen · zurückholen</button>' : '');
@@ -220,7 +220,7 @@ function heuteSeite() {
   const w = befindenHeute(), info = Object.entries(w).filter(x => x[1]).map(([z, v]) => ZONEN[z] + (v === 'weh' ? ' tut weh' : ': Muskelkater'));
   const stand = info.length && S().befinden.datum && S().befinden.datum !== heuteISO() ? ' (Stand vom ' + deutschDatum(S().befinden.datum) + ')' : '';
   // Trainingsziel: wie viele passende Übungen bleiben nach den Einschränkungen übrig
-  const zielOn = E().trainingsziel && E().trainingsziel !== 'keins';
+  const zielOn = h.art !== 'video' && E().trainingsziel && E().trainingsziel !== 'keins';
   const zielAnzahl = zielOn ? alleUebungen().filter(u => zielPasst(u) && !blockiert(u.id)).length : 0;
   const ziel = zielOn ? karte(text('<p><b>Ziel: ' + ZIELE[E().trainingsziel] + '.</b>' + (zielAnzahl < 3 ? (zielAnzahl === 1 ? ' Wegen deiner Angaben bleibt dafür nur eine Übung übrig.' : ' Wegen deiner Angaben bleiben dafür nur ' + zielAnzahl + ' Übungen übrig.') : ' Passende Übungen kommen öfter dran.') + '</p>')) : '';
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
@@ -231,13 +231,13 @@ function heuteSeite() {
     + hero
     + vorschau
     + ab('Diese Woche') + woche
-    + ab('Mehr') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
+    + ab('Mehr') + karte(zeile('videos', 'video', 'Videos zum Mitmachen', 'Aussuchen, ausblenden, eigene hinzufügen') + zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
 }
 
 // ---------- Übungen ----------
 function uebungenSeite() {
   return ['Übungen', 'Nachschlagen, Programme, eigene',
-    ab('Nachschlagen') + karte(zeile('alle', 'uebungen', 'Alle Übungen', 'Mit Erklärung und worauf du achten musst') + zeile('eigen', 'plus', 'Eigene Übung anlegen', 'Name, Art und Notiz'))
+    ab('Nachschlagen') + karte(zeile('alle', 'uebungen', 'Alle Übungen', 'Mit Erklärung und worauf du achten musst') + zeile('eigen', 'plus', 'Eigene Übung anlegen', 'Name, Art und Notiz') + zeile('videos', 'video', 'Videos zum Mitmachen', 'Aussuchen, ausblenden, eigene hinzufügen'))
     + folgenBlock()
     + ab('Programme mit fester Dauer') + karte(EINHEITEN.map((e, i) => zeile('einheit', 'stern', e.name, e.minuten + ' Minuten · ' + e.text, i)).join(''))
     + ab('Dein Plan') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('befinden', 'herz', 'Wie geht’s dir heute?', 'Muskelkater oder Schmerzen angeben') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
@@ -488,6 +488,7 @@ function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
     ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute oder dauerhaft weg (5 Sekunden lang mit ↻ rückgängig); auf der Seite einer Übung kannst du über das Zahnrad neben „Abfolge“ eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; die Reihenfolge änderst du durch Ziehen an ≡. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
+    ['Videos', 'Wähle auf „Heute“ oben „YouTube“: Die App schlägt ein Video vor, jeden Tag ein anderes. Unter „Videos zum Mitmachen“ suchst du selbst eines aus, blendest mit × aus, was dir nicht gefällt, und fügst eigene per Link hinzu. Nach dem Mitmachen tippst du auf „Geschafft, für heute eintragen“, dann zählt der Tag. Die Videos sind nicht fachlich geprüft, und die Hinweise „lieber vorsichtig“ können unvollständig sein.'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Tut etwas weh, lässt die App die Übung aus. Bei Muskelkater macht sie die Übungen leichter. Das bleibt, bis du es änderst oder „Gut“ wählst; „Alles gut“ setzt alles zurück.'],
     ['Einschränkungen und Ziel', 'Im Menü stellst du ein, was du schonen musst (Knien, Hände, Fuß, einbeiniges Stehen, Hocke). Bei „Schonen“ kommen solche Übungen nicht vor, bei „Beeinträchtigt“ werden sie leichter. Mit dem Trainingsziel (zum Beispiel Armkraft) kommen passende Übungen öfter dran.'],
@@ -499,7 +500,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.13.0</b></p><ul><li>Lange Einheiten sind anders aufgebaut: längeres Aufwärmen, Dehnen am Ende, bei langen Zeiten längere Satzpausen und höchstens vier Sätze.</li><li>Im Menü sind die großen Abschnitte eingeklappt.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.14.0</b></p><ul><li>Videos zum Mitmachen auf YouTube, mit Vorschaubild, Kanal und Länge.</li><li>Auf „Heute“ kannst du „YouTube“ statt des Standards wählen und das Video danach eintragen.</li><li>Videos ausblenden, zurückholen und eigene per Link hinzufügen.</li></ul>'
+    + '<p><b>Version 0.13.0</b></p><ul><li>Lange Einheiten sind anders aufgebaut: längeres Aufwärmen, Dehnen am Ende, bei langen Zeiten längere Satzpausen und höchstens vier Sätze.</li><li>Im Menü sind die großen Abschnitte eingeklappt.</li></ul>'
     + '<p><b>Version 0.12.0</b></p><ul><li>Pause und Erholung sind unterschiedlich gefärbt (Erholung in Lila).</li><li>Zahnrad: Werte je Trainingszeit (kurz, mittel, lang), Aktiv-Zeit oder Wiederholungen umschaltbar, „Zurück auf die Vorgabe“ immer sichtbar.</li><li>Menü: „Alle Werte auf Standard“ mit Rückgängig; Lautstärke der Töne.</li><li>Muskelkater macht Übungen leichter statt sie zu sperren; Befinden bleibt, bis du es änderst.</li><li>Kurzer Fragebogen zu Einschränkungen (Knien, Hände, Fuß, Einbein, Hocke) zu Beginn, im Menü änderbar.</li><li>Trainingsziel: Armkraft, Beine, Rumpf, Beweglichkeit, Ausdauer.</li><li>Nach der Einheit: Übungen einfacher, schwieriger, ignorieren oder als Favorit merken.</li><li>Lange Einheiten bekommen eher einen zusätzlichen Satz als eine weitere Übung.</li></ul><p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
     + '<p><b>Version 0.10.0</b></p><ul><li>Balken über der Abfolge; das Zahnrad steht jetzt daneben, das Plus links im Bild.</li><li>Weglassen fragt nach (nur heute oder dauerhaft) und lässt sich 5 Sekunden lang zurücknehmen.</li><li>Die Dauerwahl zeigt „Default“ mit Minuten.</li></ul>'
     + '<p><b>Version 0.9.0</b></p><ul><li>Eigene Sequenzen: Übungen zusammenstellen, durch Ziehen sortieren und oben auf „Heute“ statt des Standards wählen.</li><li>Auf dem Übungsbild: Zahnrad (eigene Werte, ignorieren), Plus (zur Sequenz) und Dreieck (einzeln starten).</li></ul>'
@@ -528,9 +530,10 @@ function quellenSeite() {
   return ['Quellen und Lizenzen', 'Texte, Bilder, Quelltext', texte([
     ['Übungen', 'Die Übungstexte sind eigene Entwürfe und nicht fachlich geprüft. Sie stammen aus keiner fremden Übungsdatenbank.'],
     ['Übungsbilder', 'Die Bilder im Holzschnitt-Stil wurden mit Google Gemini erstellt. Sie stehen nicht unter der MIT-Lizenz des Quelltextes.'],
+    ['Videos', 'Die Videos und ihre Vorschaubilder gehören den jeweiligen Kanälen auf YouTube. Sie werden nicht in der App gespeichert und nicht fachlich geprüft.'],
     ['Symbole', 'Die Linien-Symbole sind selbst gezeichnet. App-Bild: wie die Bilder oben, mit Google Gemini erstellt.'],
     ['Technik', 'Reine Web-App ohne fremde Bibliotheken. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
-    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Nur der Link zu YouTube lädt Daten bei Google, und nur wenn du ihn öffnest.']])];
+    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Ausnahme Videos: Sobald dir Videos angezeigt werden (auf „Heute“ oder auf der Videoseite), kommen die Vorschaubilder von YouTube, also von Google. Beim Öffnen eines Videos und beim Hinzufügen eines eigenen Links wird YouTube ebenfalls gefragt.']])];
 }
 function ueberSeite() {
   return ['Über die App', 'CAVEfit ' + MARKE.version, karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Version ' + MARKE.version + '</small></span></div>'

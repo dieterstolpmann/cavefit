@@ -33,7 +33,10 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
     befinden: { datum: '', werte: {} },
     anpassung: {},  // je Übung: { n, saetze, vor, wert, pause, ende }
     folgen: [],     // eigene Sequenzen: { id, name, liste: [Übungs-id] }
-    folgeWahl: '',  // Sequenz für „Heute“, leer = Standard
+    folgeWahl: '',  // Sequenz für „Heute“, leer = Standard, „@video“ = YouTube
+    videoWeg: [],   // ausgeblendete oder wieder gezeigte Videos: { id, aus, am }
+    videoEigene: [], // selbst hinzugefügte Videos: { id, g, titel, kanal, min, am }
+    videoTag: null, // zuletzt geöffnetes Video: { datum, id }
     stufen: {},     // Übungs-id: 0 leicht, 1 normal, 2 schwer
     werteSnap: null // Stand vor „Alle Werte auf Standard“ (zum Rückgängigmachen): { anpassung, stufen, einmal, einst }
   });

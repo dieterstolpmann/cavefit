@@ -259,3 +259,13 @@ details.klapp > summary small { color:var(--leise); font-size:.83rem; }
 details.klapp > summary svg { flex:none; transition:transform .15s; }
 details.klapp[open] > summary svg { transform:rotate(90deg); }
 details.klapp[open] > summary { margin-bottom:.4rem; }
+
+/* Videos */
+.vbild { width:6.4rem; height:auto; aspect-ratio:16/9; object-fit:cover; flex:none; border-radius:8px; background:var(--cover); }
+.heute img.vbild.gross-bild { display:block; width:100%; max-width:18rem; margin:.4rem auto .5rem; border-radius:12px; }
+.zeile.video { align-items:flex-start; }
+.zeile.video.aus .vbild { opacity:.5; }
+.zeile.video .neben { width:auto; padding:0 1rem; margin-right:.4rem; min-height:36px; }
+.video-fertig { padding:0 0 .6rem; text-align:center; }
+.video-fertig p { margin:0; font-weight:700; }
+.vorsicht, .heute p.vorsicht, .zeile small.vorsicht { font-weight:700; color:var(--txt-ruhe); }

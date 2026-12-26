@@ -22,9 +22,10 @@ function folgeAnlegen(name, uebungId) {
 
 // Auf der Startseite: womit soll „Heute“ laufen?
 function folgeWahlLeiste() {
-  if (!folgen().length) return '';
-  const jetzt = folgeVon(S().folgeWahl) ? S().folgeWahl : '';
-  return '<div class="chips" role="group" aria-label="Was ist heute dran">' + [{ id: '', name: 'Standard' }, ...folgen()].map(f =>
+  const mitVideo = sichtbareVideos().length > 0;
+  if (!folgen().length && !mitVideo) return '';
+  const jetzt = (mitVideo && S().folgeWahl === VIDEO_WAHL) || folgeVon(S().folgeWahl) ? S().folgeWahl : '';
+  return '<div class="chips" role="group" aria-label="Was ist heute dran">' + [{ id: '', name: 'Standard' }, ...(mitVideo ? [{ id: VIDEO_WAHL, name: 'YouTube' }] : []), ...folgen()].map(f =>
     '<button type="button" data-a="folge-wahl" data-arg="' + sauber(f.id) + '" aria-pressed="' + (f.id === jetzt) + '"' + (f.id === jetzt ? ' class="an"' : '') + '>' + sauber(f.name) + '</button>').join('') + '</div>';
 }
 function folgenBlock() {
