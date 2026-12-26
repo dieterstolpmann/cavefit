@@ -131,7 +131,10 @@ function tourStarten(art, mitWeg) {
   tourMerken(t);
   window.scrollTo(0, 0);
   zeichne();
-  if (mitWeg) { aufzeichnungLaufen(); tourSchirm(); }
+  if (mitWeg) {
+    aufzeichnungLaufen();
+    standortErlaubt().then(ja => { if (ja) tourSchirm(); });
+  }
 }
 function tourPause() {
   const t = tourOffen();
@@ -262,6 +265,16 @@ function tourFenster(id) {
   d.showModal();
   d.scrollTop = 0;
 }
+
+// Weglinien, deren Eintrag es nicht mehr gibt, beim Start entfernen (nicht sofort beim Löschen, wegen „Rückgängig“)
+function wegeAufraeumen() {
+  const alle = wege(), da = new Set([...S().verlauf, ...S().archiv].map(e => e.id));
+  const weg = Object.keys(alle).filter(id => !da.has(id));
+  if (!weg.length) return;
+  weg.forEach(id => delete alle[id]);
+  try { localStorage.setItem(TOUR_WEGE, JSON.stringify(alle)); } catch (e) { /* bleibt bis zum nächsten Start */ }
+}
+wegeAufraeumen();
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');

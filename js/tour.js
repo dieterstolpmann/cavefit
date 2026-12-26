@@ -8,6 +8,9 @@ function ortungStarten(da, fehler) {
   const nummer = navigator.geolocation.watchPosition(da, fehler, { enableHighAccuracy: true, maximumAge: 0 });
   return () => navigator.geolocation.clearWatch(nummer);
 }
+async function standortErlaubt() {
+  try { return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch (e) { return false; }
+}
 // Entfernung zweier Punkte [Breite, Länge] in Metern
 function meterZwischen(a, b) {
   const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
