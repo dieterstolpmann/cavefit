@@ -33,7 +33,7 @@ function kalender() {
   return karte('<div class="kalender"><div class="kalkopf">' + pfeil(-1, 'Voriger Monat', '‹') + '<b>' + monatName(monat) + '</b>' + pfeil(1, 'Nächster Monat', '›', monat >= jetzt) + '</div>'
     + '<div class="kalraster">' + felder + '</div>'
     + '<p class="legende"><span><u class="art-uebung"></u>Übungen</span><span><u class="art-draussen"></u>Draußen</span><span><u class="art-alltag"></u>Alltag</span></p></div>'
-    + text('<p><b>' + new Set(imMonat.map(e => e.datum)).size + ' Tage</b> in Bewegung, ' + minText(minuten) + (km ? ', ' + kmText(km) : '') + '</p>'))
+    + text('<p><b>' + (n => (n === 1 ? '1 Tag' : n + ' Tage'))(new Set(imMonat.map(e => e.datum)).size) + '</b> in Bewegung, ' + minText(minuten) + (km ? ', ' + kmText(km) : '') + '</p>'))
     + (kalTag ? ab(deutschDatum(kalTag)) : ab('Alle Einträge'))
     + karte(zeigen.length ? zeigen.map(verlaufZeile).join('') : text('<p>' + (kalTag ? 'An diesem Tag ist nichts eingetragen.' : 'In diesem Monat ist noch nichts eingetragen.') + '</p>'))
     + (kalTag ? '<button type="button" class="neben" data-a="kal-tag" data-arg="' + kalTag + '">Ganzen Monat zeigen</button>' : '');
@@ -102,7 +102,10 @@ function verlaufSeite() {
   }
   const acht = [7, 6, 5, 4, 3, 2, 1, 0].map(k => minutenDerWoche(k, minuten));
   const namen8 = [7, 6, 5, 4, 3, 2, 1, 0].map(k => (k === 0 ? 'jetzt' : '−' + k));
-  const schnitt = Math.round(acht.reduce((a, b) => a + b, 0) / 8);
+  // Schnitt nur über die Wochen seit dem ersten Eintrag (höchstens 8), sonst wirkt der Anfang winzig
+  const erster = Object.keys(minuten).sort()[0] || heuteISO();
+  const wochen = Math.max(1, [0, 1, 2, 3, 4, 5, 6, 7].filter(k => wocheTage(k)[6] >= erster).length);
+  const schnitt = Math.round(acht.reduce((a, b) => a + b, 0) / wochen);
   const kachel = (zahl, was) => '<div class="kachel"><b>' + zahl + '</b><small>' + was + '</small></div>';
   const kacheln = '<div class="kacheln">' + kachel(tageMitEinheit(0, minuten).length + ' <span>von ' + E().ziel + '</span>', 'Tage diese Woche')
     + kachel(minutenDerWoche(0, minuten), 'Minuten diese Woche') + kachel(wochenInFolge(minuten), 'Wochen in Folge dabei')
