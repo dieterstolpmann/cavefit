@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1511">
+<title>CAVEfit Zähl-Test</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1c1511; color: #f5efe2; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 8px; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  ol { padding-left: 1.3em; }
+  label { display: block; margin: 12px 0; }
+  select, input[type=number] { font: inherit; padding: 8px; background: #2c221c; color: #f5efe2; border: 1px solid #7a6656; border-radius: 8px; }
+  input[type=number] { width: 5em; }
+  button { font: inherit; padding: 12px 18px; border-radius: 12px; border: 1px solid #7a6656; background: #2c221c; color: #f5efe2; }
+  button.haupt { width: 100%; background: #a84d1d; border-color: #a84d1d; color: #fff; font-weight: 600; font-size: 1.2rem; }
+  .satz { border: 1px solid #4a3b30; border-radius: 12px; padding: 12px; margin: 10px 0; }
+  .klein { font-size: .9rem; color: #cbbcab; }
+  #meldung { color: #ffc69a; }
+  #tasche { position: fixed; inset: 0; background: #000; color: #a89888; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 40px 16px; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  #tasche[hidden] { display: none; }
+  #zahl { font-size: 8rem; line-height: 1; color: #d8c8b8; }
+  #halten { border-color: #5a4a3e; background: #15100d; color: #cbbcab; min-height: 72px; width: 80%; touch-action: none; }
+  #halten.drueckt { background: #5a3a22; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Zähl-Test</h1>
+  <p>Kann das Handy deine Kniebeugen mitzählen? Diese Seite probiert es aus. Es wird nichts hochgeladen, die Ergebnisse bleiben auf diesem Gerät.</p>
+  <ol>
+    <li>Ton laut stellen, dann unten auf <b>Start</b> tippen.</li>
+    <li>Handy in die <b>vordere Hosentasche</b> stecken (10 Sekunden Zeit).</li>
+    <li>Ruhig stehen, bis „Los“ kommt.</li>
+    <li>Kniebeugen machen und selbst mitzählen. Die Seite stoppt nicht bei 10.</li>
+    <li>Danach ruhig stehen bleiben, bis „Fertig“ kommt. Erst dann das Handy herausnehmen.</li>
+  </ol>
+  <p class="klein">Der Bildschirm wird schwarz und reagiert nicht auf Berührungen, damit der Stoff nichts auslöst.</p>
+  <label>Empfindlichkeit
+    <select id="stufe">
+      <option value="empfindlich">empfindlich (flache Beugen)</option>
+      <option value="normal" selected>normal</option>
+      <option value="streng">streng (nur tiefe Beugen)</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="ansagen" checked> Zahlen ansagen (sonst nur Signalton)</label>
+  <p id="meldung" role="status"></p>
+  <button type="button" class="haupt" id="start">Start</button>
+
+  <h2>Ergebnisse</h2>
+  <div id="liste"></div>
+  <p><button type="button" id="kopieren">Ergebnisse kopieren</button></p>
+  <textarea id="ausgabe" hidden rows="8" style="width:100%" readonly></textarea>
+</main>
+
+<div id="tasche" hidden>
+  <div id="stand">Handy einstecken</div>
+  <div id="zahl">10</div>
+  <button type="button" id="halten">Zum Beenden 2 Sekunden gedrückt halten</button>
+</div>
+
+<script id="logik">
+// Reine Zähl-Logik: Messwert und Zeit rein, Zählerstand raus. Gemessen wird nur der Winkel zur Ruhelage,
+// deshalb ist es egal, wie herum das Handy in der Tasche steckt.
+const STUFEN = { empfindlich: { unten: 30, oben: 18 }, normal: { unten: 45, oben: 20 }, streng: { unten: 60, oben: 25 } };
+const MIN_DAUER = 0.6, GLAETTUNG = 0.18;
+
+function winkelZwischen(a, b) {
+  const l = Math.hypot(...a) * Math.hypot(...b);
+  if (!l) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l))) * 180 / Math.PI;
+}
+
+function neuerZaehler(stufe) {
+  const grenze = STUFEN[stufe];
+  let glatt = null, ruhe = null, zuletzt = null, fenster = [], weg = null, verlauf = [], seitRuhe = null;
+  const z = { anzahl: 0, phase: 'ruhe', winkel: 0, reps: [], knapp: [], luecken: [], kurve: [], start: null, ende: null };
+
+  z.messen = function (t, vektor) {
+    if (z.phase === 'fertig') return null;
+    const dt = zuletzt === null ? 0 : t - zuletzt;
+    zuletzt = t;
+    if (dt > 1 && z.phase === 'zaehlt') z.luecken.push([rund(t - z.start), rund(dt)]);
+    const a = dt ? Math.min(1, dt / (GLAETTUNG + dt)) : 1;
+    glatt = glatt ? glatt.map((w, i) => w + a * (vektor[i] - w)) : vektor.slice();
+
+    if (z.phase === 'ruhe') {
+      // Ruhelage: 1,5 s lang fast keine Drehung und ungefähr nur die Erdanziehung
+      fenster.push([t, glatt.slice()]);
+      while (fenster[0][0] < t - 1.6) fenster.shift();
+      if (t - fenster[0][0] < 1.4) return null;
+      const mittel = [0, 1, 2].map(i => fenster.reduce((s, f) => s + f[1][i], 0) / fenster.length);
+      const staerke = Math.hypot(...mittel);
+      if (staerke < 7 || staerke > 12.5 || fenster.some(f => winkelZwischen(f[1], mittel) > 5)) return null;
+      ruhe = mittel; z.phase = 'zaehlt'; z.start = t;
+      return 'los';
+    }
+
+    const w = z.winkel = winkelZwischen(glatt, ruhe);
+    if (!z.kurve.length || t - z.start - z.kurve.length * 0.25 >= 0) z.kurve.push(Math.round(w));
+
+    let ereignis = null;
+    if (!weg && w > grenze.oben) weg = { t, max: w };
+    else if (weg) {
+      weg.max = Math.max(weg.max, w);
+      if (w < grenze.oben) {
+        const eintrag = [rund(weg.t - z.start), rund(t - weg.t), Math.round(weg.max)];
+        if (weg.max >= grenze.unten && t - weg.t >= MIN_DAUER) { z.anzahl++; z.reps.push(eintrag); ereignis = 'rep'; }
+        else if (weg.max >= grenze.unten * 0.6) z.knapp.push(eintrag);
+        weg = null;
+      }
+    }
+
+    // Rutscht das Handy in der Tasche, wandert die Ruhelage beim Stillstehen langsam mit
+    verlauf.push([t, w]);
+    while (verlauf[0][0] < t - 6.2) verlauf.shift();
+    const letzte = verlauf.filter(v => v[0] >= t - 1.5).map(v => v[1]);
+    const still = Math.max(...letzte) - Math.min(...letzte) < 3;
+    if (!weg && still) ruhe = ruhe.map((r, i) => r + Math.min(1, dt / 4) * (glatt[i] - r));
+
+    // Satzende: mindestens eine Wiederholung, dann 6 s aufrecht und ruhig
+    const alle = verlauf.map(v => v[1]);
+    if (!weg && z.anzahl && t - verlauf[0][0] >= 6 && Math.max(...alle) - Math.min(...alle) < 7) {
+      z.phase = 'fertig'; z.ende = 'von selbst';
+      return 'fertig';
+    }
+    return ereignis;
+  };
+  return z;
+}
+function rund(x) { return Math.round(x * 10) / 10; }
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const SPEICHER = 'cavefit-zaehltest';
+let lauf = null, ton = null, sperre = null, haltUhr = null;
+
+function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)) || []; } catch (e) { return []; } }
+function sichern(l) { try { localStorage.setItem(SPEICHER, JSON.stringify(l)); } catch (e) { $('meldung').textContent = 'Speichern nicht möglich, bitte Ergebnisse gleich kopieren.'; } }
+
+function piep(hoehe, dauer) {
+  if (!ton) return;
+  const o = ton.createOscillator(), g = ton.createGain();
+  o.frequency.value = hoehe; g.gain.value = 0.5;
+  o.connect(g); g.connect(ton.destination);
+  o.start(); o.stop(ton.currentTime + dauer);
+}
+function sagen(text) {
+  if (!$('ansagen').checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(String(text));
+  s.lang = 'de-DE';
+  speechSynthesis.speak(s);
+}
+
+async function wachHalten() {
+  if (!lauf || !navigator.wakeLock) { if (lauf) lauf.hinweise.push('Bildschirm-wach nicht verfügbar'); return; }
+  try {
+    sperre = await navigator.wakeLock.request('screen');
+  } catch (e) { lauf.hinweise.push('Bildschirm-wach abgelehnt'); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!lauf) return;
+  if (document.visibilityState === 'visible') wachHalten();
+  else lauf.hinweise.push('Seite verdeckt oder Bildschirm aus nach ' + rund((performance.now() - lauf.beginn) / 1000) + ' s');
+});
+
+async function starten() {
+  $('meldung').textContent = '';
+  // Alles, was eine Berührung braucht, gleich hier: Ton, Erlaubnis (iPhone), Vollbild
+  const Ton = window.AudioContext || window.webkitAudioContext;
+  if (Ton) { ton = ton || new Ton(); ton.resume(); }
+  if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  if (!window.DeviceMotionEvent) { $('meldung').textContent = 'Dieser Browser kennt keine Bewegungssensoren.'; return; }
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    let antwort = 'denied';
+    try { antwort = await DeviceMotionEvent.requestPermission(); } catch (e) { /* abgelehnt */ }
+    if (antwort !== 'granted') { $('meldung').textContent = 'Ohne Erlaubnis für die Bewegungssensoren geht es nicht.'; return; }
+  }
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  history.pushState({ test: 1 }, '');
+
+  lauf = { beginn: performance.now(), stufe: $('stufe').value, zaehler: neuerZaehler($('stufe').value), werte: 0, ersterWert: null, letzterWert: null, hinweise: [], uhr: null };
+  $('tasche').hidden = false;
+  $('stand').textContent = 'Handy einstecken';
+  addEventListener('devicemotion', messen);
+  wachHalten();
+  lauf.uhr = setInterval(takt, 200);
+  takt();
+}
+
+function takt() {
+  if (!lauf) return;
+  const s = (performance.now() - lauf.beginn) / 1000;
+  if (s > 3 && !lauf.werte) return abbrechen('Dieses Gerät liefert keine Bewegungsdaten. Am PC ist das normal; am Handy bitte in Chrome öffnen.');
+  if (s < 10) $('zahl').textContent = Math.ceil(10 - s);
+  else if (lauf.zaehler.phase === 'ruhe') {
+    if ($('stand').textContent !== 'Ruhig stehen') { $('stand').textContent = 'Ruhig stehen'; $('zahl').textContent = '…'; sagen('Ruhig stehen'); }
+    if (s > 40) abbrechen('Es kam keine ruhige Haltung zustande. Bitte noch einmal und nach dem Einstecken still stehen.');
+  } else if (s > 600) beenden('nach 10 Minuten');
+}
+
+function messen(e) {
+  const g = e.accelerationIncludingGravity;
+  if (!lauf || !g || g.x === null || g.y === null || g.z === null) return;
+  const t = performance.now() / 1000;
+  lauf.werte++;
+  if (lauf.ersterWert === null) lauf.ersterWert = t;
+  lauf.letzterWert = t;
+  if (performance.now() - lauf.beginn < 10000) return;
+  const ereignis = lauf.zaehler.messen(t, [g.x, g.y, g.z]);
+  if (ereignis === 'los') { $('stand').textContent = 'Los'; $('zahl').textContent = '0'; piep(660, 0.5); sagen('Los'); }
+  if (ereignis === 'rep') { $('stand').textContent = 'Gezählt'; $('zahl').textContent = lauf.zaehler.anzahl; piep(880, 0.15); sagen(lauf.zaehler.anzahl); }
+  if (ereignis === 'fertig') beenden('von selbst');
+}
+
+function aufraeumen() {
+  removeEventListener('devicemotion', messen);
+  clearInterval(lauf.uhr);
+  clearTimeout(haltUhr);
+  $('halten').classList.remove('drueckt');
+  if (sperre) sperre.release().catch(() => {});
+  sperre = null;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('tasche').hidden = true;
+  lauf = null;
+}
+
+function abbrechen(text) { aufraeumen(); $('meldung').textContent = text; }
+
+function beenden(wie) {
+  if (!lauf) return;
+  const z = lauf.zaehler;
+  if (z.start === null) return abbrechen('Abgebrochen, noch nichts gezählt.');
+  const dauer = lauf.letzterWert - lauf.ersterWert;
+  const liste = laden();
+  liste.unshift({
+    wann: new Date().toLocaleString('de-DE'), stufe: lauf.stufe, gezaehlt: z.anzahl, wirklich: null, ende: wie,
+    jeSekunde: dauer > 0 ? Math.round(lauf.werte / dauer) : 0,
+    reps: z.reps, knapp: z.knapp, luecken: z.luecken, hinweise: lauf.hinweise, kurve: z.kurve,
+  });
+  sichern(liste.slice(0, 10));
+  aufraeumen();
+  piep(440, 0.6); sagen('Fertig. ' + z.anzahl);
+  zeigen();
+}
+
+function zeigen() {
+  const liste = laden();
+  $('liste').innerHTML = liste.length ? '' : '<p class="klein">Noch kein Durchgang.</p>';
+  liste.forEach((e, i) => {
+    const d = document.createElement('div');
+    d.className = 'satz';
+    d.innerHTML = '<div><b></b></div><div class="klein"></div><label>Wirklich gemacht: <input type="number" min="0" max="999" inputmode="numeric"></label>';
+    d.querySelector('b').textContent = 'Gezählt: ' + e.gezaehlt;
+    d.querySelector('.klein').textContent = e.wann + ' · ' + e.stufe + ' · beendet ' + e.ende;
+    const feld = d.querySelector('input');
+    feld.value = e.wirklich ?? '';
+    feld.addEventListener('input', () => { const l = laden(); l[i].wirklich = feld.value === '' ? null : Number(feld.value); sichern(l); });
+    $('liste').append(d);
+  });
+}
+
+async function kopieren() {
+  const liste = laden();
+  if (!liste.length) { $('meldung').textContent = 'Noch nichts zu kopieren.'; return; }
+  const text = 'CAVEfit Zähl-Test\n' + liste.map(e => JSON.stringify(e)).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('kopieren').textContent = 'Kopiert';
+    setTimeout(() => { $('kopieren').textContent = 'Ergebnisse kopieren'; }, 2000);
+  } catch (e) {
+    $('ausgabe').hidden = false; $('ausgabe').value = text; $('ausgabe').select();
+  }
+}
+
+// Sperre: nur das lange Drücken beendet, alles andere wird verschluckt
+for (const art of ['touchstart', 'touchmove', 'contextmenu']) $('tasche').addEventListener(art, e => e.preventDefault(), { passive: false });
+$('halten').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  $('halten').classList.add('drueckt');
+  haltUhr = setTimeout(() => beenden('von Hand'), 2000);
+});
+for (const art of ['pointerup', 'pointercancel', 'pointerleave']) $('halten').addEventListener(art, () => { clearTimeout(haltUhr); $('halten').classList.remove('drueckt'); });
+addEventListener('popstate', () => { if (lauf) history.pushState({ test: 1 }, ''); });
+$('start').addEventListener('click', starten);
+$('kopieren').addEventListener('click', kopieren);
+zeigen();
+</script>
+</body>
+</html>
