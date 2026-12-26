@@ -150,7 +150,7 @@ function fingerWeg(e) {
   if (!lauf.fertig) stand();
 }
 document.addEventListener('touchstart', e => {
-  if (!lauf || lauf.pruefen || lauf.fertig || !ablaufEl().contains(e.target) || e.target.closest('.unten, .zu')) return;
+  if (!lauf || lauf.pruefen || lauf.fertig || !ablaufEl().contains(e.target) || e.target.closest('.unten, .zu, .taktregler, .zaehlwahl')) return;
   // am berührten Element selbst lauschen: so kommt das Loslassen auch an, wenn die Seite inzwischen neu gezeichnet wurde
   e.target.addEventListener('touchend', fingerWeg, { once: true });
   e.target.addEventListener('touchcancel', fingerWeg, { once: true });
@@ -180,12 +180,14 @@ function ablaufStarten(schritte, titel) {
   tonAn();
   ablaufEl().hidden = false;
   wachHalten();
+  if (schritte.some(s => s.typ === 'uebung' && s.art === 'zaehlen' && zaehlArt(s.id) === 'auto')) sensorErlauben();
   schrittBeginnt();
 }
 function ablaufStoppen() {
   if (lauf) { clearInterval(lauf.uhr); clearTimeout(lauf.schluss); }
   stille();
   lauf = null;
+  taschePruefen();
   const el = ablaufEl();
   if (el) { el.hidden = true; el.innerHTML = ''; delete el.dataset.phase; delete el.dataset.atem; }
   wachLoesen();
@@ -226,7 +228,7 @@ function naechste(erledigt) {
   const nach = lauf.schritte[lauf.i];
   if (erledigt && st.typ === 'uebung' && (!nach || nach.typ === 'bereit' || nach.ende)) klang('ende');
   else if (nach && nach.typ === 'pause') klang('pause');
-  if (nach && nach.typ === 'uebung') klang('los');
+  if (nach && nach.typ === 'uebung' && !(nach.art === 'zaehlen' && zaehlArt(nach.id) === 'auto')) klang('los');
   schrittBeginnt();
 }
 function zaehle(d) {
@@ -242,11 +244,7 @@ function tick() {
   if (!lauf || lauf.halt || lauf.finger || lauf.fertig || lauf.schluss) return;
   const st = lauf.schritte[lauf.i];
   if (!st) return;
-  if (st.typ === 'uebung' && st.art === 'zaehlen') {
-    // Takt: alle 3 Sekunden eine Wiederholung zählen
-    if (E().zaehlweise === 'takt') { lauf.s++; if (lauf.s % 3 === 0) { klang('zaehl'); zaehle(1); } }
-    return;
-  }
+  if (st.typ === 'uebung' && st.art === 'zaehlen') return; // zählt: Tippen, Taktgeber oder Sensor (js/zaehlen.js)
   lauf.s++;
   if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.dur / 2)) { klang('los'); ansage('Seite wechseln'); }
   if (lauf.s >= st.dur) return naechste(true);
@@ -264,7 +262,8 @@ function anzeige() {
   if (st.art === 'zaehlen') {
     // am PC (Maus statt Finger) zählt auch die Eingabetaste
     const maus = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
+    const art = zaehlArt(st.id);
+    let hinweis = art === 'takt' ? 'Im Takt zählen' : art === 'auto' ? 'Auto antippen' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
     if (st.teil) hinweis = st.teil === 1 ? 'Erste Seite' : 'Zweite Seite';
     return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
@@ -371,6 +370,7 @@ function stand() {
   if (bild) bild.classList.toggle('gespiegelt', zweiteSeite(st));
   ablaufEl().dataset.phase = phaseJetzt();
   atemStand();
+  taschePruefen();
   const zaehlPlatz = document.getElementById('ring');
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
@@ -404,14 +404,16 @@ function ablaufZeichnen() {
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
     + (st.typ === 'pause' && !st.umsetzen ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + (haltungVon(st.id) ? haltungVon(st.id) + '-' : '') + E().figur + '.jpg" alt="">' : '')
     + '</div><div class="lauf-info">'
-    + kreis
+    + '<div class="kreisreihe">' + kreis + taktReglerHtml() + '</div>'
+    + zaehlWahlHtml()
     + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
     + '<h2>' + (titelUe ? '<button type="button" class="ablauf-antippen"' + titelDetails + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
     + '<p id="satz">' + satzText() + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
     + '</div></div>'
     + '<div class="unten">'
-    + (zaehlen ? '<div class="reihe"><button type="button" class="neben" data-a="minus">−1</button><button type="button" class="neben" data-a="fertig">Fertig</button></div>' : '')
+    + (zaehlen ? '<div class="reihe drei"><button type="button" class="neben" data-a="minus">−1</button><button type="button" class="neben" data-a="fertig">Fertig</button>'
+      + '<button type="button" class="neben alle" data-a="alle">Alle ' + st.wert + ' ✓</button></div>' : '')
     + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'
     + '<button type="button" class="neben symbol" data-a="ueberspringen" aria-label="Überspringen" title="Überspringen">' + SYM_UEBERSPRINGEN + '</button></div>'
     + '</div>';
@@ -432,11 +434,13 @@ function ablaufZeichnen() {
   // beim Atmen klein beginnen und dann mit dem ersten Einatmen wachsen
   if (st.typ === 'uebung' && st.art === 'atem') { el.dataset.atem = 'aus'; requestAnimationFrame(() => requestAnimationFrame(atemStand)); }
   else delete el.dataset.atem;
+  taschePruefen();
 }
 
 function fertigZeigen() {
   const el = ablaufEl(), oben = el.scrollTop;
   lauf.fertig = true;
+  taschePruefen();
   delete el.dataset.atem;
   delete el.dataset.phase;
   clearInterval(lauf.uhr);

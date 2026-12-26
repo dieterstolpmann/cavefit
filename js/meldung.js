@@ -5,6 +5,9 @@
   const vergleich = roh => {
     const d = JSON.parse(roh);
     delete d.folgeWahl; delete d.videoTag; delete d.werteSnap;
+    // Zählweise und Takt stellt man sichtbar in der Übung um
+    delete d.einstellungen.zaehlart;
+    Object.entries(d.anpassung || {}).forEach(([id, a]) => { delete a.takt; if (!Object.keys(a).length) delete d.anpassung[id]; });
     return d;
   };
   let letzter = JSON.stringify(S()), bedient = false, gemerkt = false, feld = '', taste = '', uhr = 0, offen = null;

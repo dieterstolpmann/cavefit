@@ -147,11 +147,13 @@ document.addEventListener('click', e => {
     case 'werte-alle': return werteAlleZuruecksetzen();
     case 'werte-zurueck': return werteAlleZurueck();
     case 'ablauf-info': return ablaufDetails(d.arg);
-    case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
+    case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; autoWiederSperren(); stand(); } return;
     case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
     case 'fertig': if (lauf && !lauf.fertig) naechste(true); return;
     case 'tipp': if (lauf && !lauf.fertig) zaehle(1); return;
     case 'minus': if (lauf && !lauf.fertig) zaehle(-1); return;
+    case 'alle': if (lauf && !lauf.fertig) alleGeschafft(); return;
+    case 'zaehlart': return zaehlArtWaehlen(d.wert);
     case 'abbrechen':
       if (lauf && !lauf.fertig && confirm('Einheit abbrechen? Nichts wird gespeichert.')) ablaufStoppen();
       return;
@@ -231,6 +233,7 @@ document.addEventListener('change', e => {
     store.sichern(); return zeichne();
   }
   if (t.id === 'lautstaerke') { E().lautstaerke = Number(t.value); store.sichern(); klang('ende'); return zeichne(); }
+  if (t.id === 'taktStandard') { E().takt = taktRunden(Number(t.value)); store.sichern(); return zeichne(); }
   if (t.id === 'videoNeuLink') return videoInfoHolen(t);
   if (t.id === 'trainingsziel') { E().trainingsziel = t.value; store.sichern(); return zeichne(); }
   if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
@@ -560,7 +563,11 @@ function datenPruefen(text) {
   if (PAUSEN.includes(e.pause)) einst.pause = e.pause;
   if (PAUSEN.includes(e.satzpause)) einst.satzpause = e.satzpause;
   if ([0, ...PAUSEN].includes(e.erholung)) einst.erholung = e.erholung;
-  if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
+  if (['tippen', 'takt', 'auto'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
+  einst.takt = taktGueltig(e.takt) ? e.takt : taktStandard();
+  einst.zaehlart = e.zaehlart && typeof e.zaehlart === 'object'
+    ? Object.fromEntries(Object.entries(e.zaehlart).filter(([k, w]) => /^[\w-]{1,60}$/.test(k) && ['auto', 'tippen', 'takt'].includes(w)))
+    : S().einstellungen.zaehlart || {};
   // Zeit zum Umsetzen bei Seitenwechsel: fehlt sie (ältere Sicherung), gilt der Standard 5 s
   einst.umsetzen = [0, 3, 5, 10].includes(e.umsetzen) ? e.umsetzen : 5;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
@@ -644,6 +651,7 @@ function datenPruefen(text) {
       if (Number.isInteger(q.n) && q.n >= N_MIN && q.n <= N_MAX) a.n = q.n;
       Object.entries(WERTFELDER).forEach(([f, [min, max]]) => { if (Number.isInteger(q[f]) && q[f] >= min && q[f] <= max) a[f] = q[f]; });
       if (ANPASSUNG_ART.includes(q.art) && bekannt(k)) a.art = q.art;
+      if (taktGueltig(q.takt)) a.takt = q.takt;
       if (q.v && typeof q.v === 'object') {
         a.v = {};
         Object.keys(VARIANTEN).forEach(vn => {

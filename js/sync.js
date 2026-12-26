@@ -14,7 +14,7 @@
   // Diese Einstellungen gleichen sich ab. Gerätesachen (Töne, Lautstärke, Bildschirm an, Zählweise, Startbild, Ansagen,
   // Feuerwerk, YouTube, Erinnerungen) bleiben je Gerät.
   const PERSON = ['name', 'nameGefragt', 'dauer', 'ziel', 'pause', 'satzpause', 'erholung', 'maxUebungen', 'aufwaermen',
-    'trainingsziel', 'trainingstage', 'umsetzen', 'favoriten', 'ignoriert', 'belastung', 'belastungGefragt', 'figur', 'meiden'];
+    'trainingsziel', 'trainingstage', 'umsetzen', 'favoriten', 'ignoriert', 'belastung', 'belastungGefragt', 'figur', 'meiden', 'takt'];
   const KONFLIKT = 'konflikt';
 
   let zustand = lade();

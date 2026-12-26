@@ -15,6 +15,7 @@ function einenSchrittZurueck() {
   if (dialog) return dialog.close();
   if (tourSchirmEl) return tourSchirmZu(); // die Aufzeichnung läuft weiter
   if (lauf && lauf.pruefen) { ablaufStoppen(); return zeichne(); }
+  if (taschenOffen()) return; // in der Hosentasche darf eine Zurück-Geste nichts auslösen
   if (lauf) {
     const frage = lauf.fertig ? 'Ohne Speichern schließen?' : 'Einheit abbrechen? Nichts wird gespeichert.';
     if (confirm(frage)) { ablaufStoppen(); zeichne(); }

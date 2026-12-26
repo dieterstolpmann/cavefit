@@ -1,8 +1,8 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-045';
+const LAGER = 'cavefit-046';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt', 'firebase-regeln-vorlage.txt',
   'css/geruest.css', 'css/app.css', 'css/gross.css',
-  'js/marke.js', 'js/testmodus.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/wischen.js', 'js/pruefen.js', 'js/huelle.js', 'js/aktivitaet.js', 'js/tour.js', 'js/eintragen.js', 'js/fortschritt.js', 'js/erinnerung.js', 'js/sync.js', 'js/app.js', 'js/meldung.js', 'js/zurueck.js', 'js/splash.js',
+  'js/marke.js', 'js/testmodus.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/zaehlen.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/wischen.js', 'js/pruefen.js', 'js/huelle.js', 'js/aktivitaet.js', 'js/tour.js', 'js/eintragen.js', 'js/fortschritt.js', 'js/erinnerung.js', 'js/sync.js', 'js/app.js', 'js/meldung.js', 'js/zurueck.js', 'js/splash.js',
   'daten/uebungen.js', 'daten/einheiten.js', 'daten/videos.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png',
 ];
