@@ -51,6 +51,47 @@ document.addEventListener('click', e => {
 window.addEventListener('load', apkPruefen);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') apkPruefen(); });
 
+// Gibt es eine neuere Android-App? Ihre Nummer steht im GitHub-Release „android-<Nummer>“. Gefragt wird nur in der App
+// und höchstens einmal am Tag; ohne Netz passiert nichts.
+const APK_PRUEFUNG = 'cavefit.apkPruefung'; // nur für dieses Gerät: { geprueft, neu, spaeter }
+const APK_TAG = 24 * 3600 * 1000;
+function apkLesen() { try { return JSON.parse(localStorage.getItem(APK_PRUEFUNG)) || {}; } catch (f) { return {}; } }
+function apkMerken(teil) { try { localStorage.setItem(APK_PRUEFUNG, JSON.stringify(Object.assign(apkLesen(), teil))); } catch (f) { /* Speicher voll */ } }
+// ist a neuer als b? „1.10“ ist neuer als „1.9“
+function apkNeuer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+// die neuere Nummer, sonst ''
+function apkNeu() {
+  const neu = apkLesen().neu;
+  return huelleDa() && apkVersion() && neu && apkNeuer(neu, apkVersion()) ? neu : '';
+}
+async function apkPruefen() {
+  if (!huelleDa() || Date.now() - (apkLesen().geprueft || 0) < APK_TAG) return;
+  try {
+    const antwort = await fetch('https://api.github.com/repos/dieterstolpmann/cavefit/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+    if (!antwort.ok) return;
+    const nummer = (/^android-(\d+(?:\.\d+)?)$/.exec((await antwort.json()).tag_name) || [])[1] || '';
+    apkMerken({ geprueft: Date.now(), neu: nummer });
+    if (apkNeu() && (ort.seite === 'heute' || ort.seite === 'menue')) zeichne();
+  } catch (f) { /* ohne Netz: später wieder */ }
+}
+// Hinweis auf „Heute“, mit „Später“ drei Tage Ruhe
+function apkHinweis() {
+  if (!apkNeu() || Date.now() < (apkLesen().spaeter || 0)) return '';
+  return karte(zeile('apk', 'laden', 'Neue Fassung der App: ' + apkNeu(), 'Hier antippen zum Laden')
+    + '<div class="text"><button type="button" class="neben" data-a="apk-spaeter">Später erinnern</button></div>');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-a="apk-spaeter"]')) return;
+  apkMerken({ spaeter: Date.now() + 3 * APK_TAG });
+  zeichne();
+});
+window.addEventListener('load', apkPruefen);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') apkPruefen(); });
+
 function apkZeile() {
   if (!apkAngebot()) return '';
   return karte(zeile('apk', 'laden', huelleDa() ? 'Deine Android-App' : 'Android-App installieren',
