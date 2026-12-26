@@ -375,7 +375,7 @@ function ablaufZeichnen() {
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
     + '<div class="ablauf-mitte lauf-mitte"><div class="lauf-bild">'
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
-    + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + E().figur + '.jpg" alt="">' : '')
+    + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + (haltungVon(st.id) ? haltungVon(st.id) + '-' : '') + E().figur + '.jpg" alt="">' : '')
     + '</div><div class="lauf-info">'
     + kreis
     + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
@@ -389,7 +389,14 @@ function ablaufZeichnen() {
     + '<button type="button" class="neben symbol" data-a="ueberspringen" aria-label="Überspringen" title="Überspringen">' + SYM_UEBERSPRINGEN + '</button></div>'
     + '</div>';
   const pause = document.getElementById('pausenbild');
-  if (pause) pause.addEventListener('error', () => pause.remove()); // noch kein Bild: dann ohne
+  // Noch kein passendes Pausenbild: dann das Bild der laufenden Übung (dafür gilt der Ersatz aus app.js)
+  if (pause) pause.addEventListener('error', () => {
+    const u = ueber(st.id);
+    if (!u || u.eigen) return pause.remove();
+    pause.dataset.bild = u.id;
+    pause.dataset.figur = E().figur;
+    pause.src = 'img/uebungen/' + u.id + '-' + E().figur + '.jpg';
+  }, { once: true });
   haltKnopf();
   el.dataset.phase = phaseJetzt();
 }

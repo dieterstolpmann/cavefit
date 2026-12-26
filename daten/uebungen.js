@@ -74,6 +74,13 @@ const UEBUNGEN = [
     ['Schultern bleiben locker', 'Nichts erzwingen', 'Bei Schwindel normal weiteratmen'], 'Atemtakt', ['4 ein, 4 aus', '4 ein, 6 aus', '4 ein, 8 aus'])
 ];
 
+// Haltung für das Pausenbild: wer sitzt oder liegt, ruht auch so. Alle übrigen Übungen sind im Stehen.
+const HALTUNG = {
+  sitzen: ['atmen', 'nacken', 'katze', 'kind', 'hund', 'vierfuessler', 'plank', 'plank-saege', 'seitstuetz', 'liegestuetz', 'superman', 'dips', 'dehn-huefte'],
+  liegen: ['situps', 'crunch', 'kaefer', 'beinheben', 'bruecke', 'dehn-po', 'dehn-ruecken']
+};
+const haltungVon = id => Object.keys(HALTUNG).find(h => HALTUNG[h].includes(id)) || '';
+
 // ---------- Dehnübungen (Wunsch vom 25.12.) ----------
 GRUPPEN.push('Dehnen');
 const D = (id, name, kurz, achten, nach, meiden) => Object.assign(U(id, 5, name, kurz, achten, 'Halten', ['nur leicht, 20 Sekunden', '30 Sekunden', '45 Sekunden, zweimal'], meiden), { nach });

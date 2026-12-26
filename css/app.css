@@ -272,3 +272,18 @@ details.klapp[open] > summary { margin-bottom:.4rem; }
 
 /* Übungsseite: seitliches Wischen wechselt die Übung, der Browser soll daraus kein „Seite zurück“ machen */
 html:has(.bildkopf) { overscroll-behavior-x:none; }
+
+/* Pausenbild blasser: man sieht sofort, dass gerade Ruhe ist */
+.ablauf #pausenbild { opacity:.55; }
+
+/* Auswahl auf „Heute“: höchstens zwei Zeilen, dann seitlich schieben. Standard (automatisch) grün, YouTube rot. */
+:root[data-thema="hell"] { --txt-yt:#a3221c; }
+:root[data-thema="dunkel"] { --txt-yt:#ffada5; }
+.wahlrolle { overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; margin:.55rem 0 .4rem; padding:3px 2px; }
+.wahlrolle .chips { margin:0; }
+.wahlchips button { white-space:nowrap; max-width:14em; overflow:hidden; text-overflow:ellipsis; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.wahlchips button.standard { border-color:#2b6a3a; background:color-mix(in srgb, #2b6a3a 14%, var(--flaeche)); color:var(--txt-aktiv); }
+.wahlchips button.youtube { border-color:#b3261e; background:color-mix(in srgb, #b3261e 12%, var(--flaeche)); color:var(--txt-yt); }
+.wahlchips button.standard.an { background:#2b6a3a; border-color:#2b6a3a; color:#fff; }
+.wahlchips button.youtube.an { background:#b3261e; border-color:#b3261e; color:#fff; }
+.wahlchips button.zieht { opacity:.8; box-shadow:0 4px 12px rgba(0,0,0,.35); cursor:grabbing; }

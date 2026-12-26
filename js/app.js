@@ -32,6 +32,7 @@ function zeichne() {
   document.getElementById('titel').textContent = titel;
   document.getElementById('unter').textContent = unter || '';
   document.getElementById('inhalt').innerHTML = html + appFuss();
+  leisteEinpassen();
   const unterseite = !HAUPT.includes(ort.seite);
   const frage = document.getElementById('frage');
   frage.dataset.a = unterseite ? 'zurueck' : 'frage';
