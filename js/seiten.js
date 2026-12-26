@@ -241,7 +241,7 @@ function heuteSeite() {
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
     ab('Befinden') + karte('<div class="mitx">' + zeile('befinden', 'herz', 'Wie geht’s dir heute?', (info.length ? info.join(' · ') + stand : 'Muskelkater oder Schmerzen angeben'))
       + '<button type="button" class="chip-gut" data-a="alles-gut">Alles gut</button></div>')
-    + umzugHinweis()
+    + apkHinweis() + umzugHinweis()
     + tourHinweis()
     + heuteGeschafft()
     + folgeWahlLeiste()
@@ -506,7 +506,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.19.3</b></p><ul><li>Die Schrift hat jetzt die Farbe der jeweiligen Phase: in der „Abfolge“ einer Übung, beim Anpassen (Zahnrad) und in den Einstellungen bei Vorbereitung, Pause und Erholung.</li><li>Android-App: Gibt es eine neue Fassung, sagt die App es auf „Heute“.</li></ul>'
+    + '<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
     + '<p><b>Version 0.19.1</b></p><ul><li>„Fortschritt“: Der Wochenschnitt zählt nur die Wochen, seit du die App nutzt.</li></ul>'
     + '<p><b>Version 0.19.0</b></p><ul><li>„Etwas gemacht? Eintragen“ auf „Heute“: Gartenarbeit, Schwimmen, Tanzen und mehr, oder eine Übung zwischendurch.</li><li>„Heute“ zeigt, was du an dem Tag schon geschafft hast.</li><li>„Fortschritt“ neu: Monatskalender mit allen Einträgen, Meilensteine und Bestwerte.</li><li>CAVEfit als Android-App: Erinnerungen und Aufzeichnung bei gesperrtem Handy (Menü).</li><li>Wird eine Tour vergessen, fragt die App nach der echten Dauer.</li><li>Einseitige Dehnübungen gehen jetzt nacheinander über beide Seiten, mit „Seite wechseln“ und gespiegeltem Bild.</li></ul>'
     + '<p><b>Version 0.18.0</b></p><ul><li>Neuer Hauptpunkt „Aktivität“: Spaziergang, Wanderung und Radtour (Fahrrad oder E-Bike) mit Zielzeit starten und beim Beenden eintragen, wie lange und wie weit.</li><li>Auf Wunsch zeichnet die App den Weg auf, solange sie offen und der Bildschirm an ist. Für die Tasche gibt es einen abgedunkelten Bildschirm.</li><li>Nach einer längeren oder anstrengenden Tour schont die App am nächsten Tag die Beine.</li></ul>'
