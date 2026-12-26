@@ -20,11 +20,19 @@ const ZIELE = { keins: 'Kein Ziel', armkraft: 'Armkraft', beine: 'Beine', rumpf:
 const ZIEL_ZONEN = { armkraft: ['arme'], beine: ['knie', 'oberschenkel', 'waden', 'huefte'], rumpf: ['bauch', 'ruecken'] };
 const VARIANTEN = { kurz: 'Kurz, bis 8 Min', mittel: 'Mittel, 9 bis 20 Min', lang: 'Lang, über 20 Min' };
 const SAETZE_VAR = { kurz: 1, mittel: 2, lang: 3 };   // Startpunkt der Tabelle
-const SAETZE_MAX = 4;   // erst Sätze bis 4, dann erst weitere Übungen
-const UEBUNGEN_MEHR = 2;   // reicht die Zeit mit 4 Sätzen nicht: so viele Übungen mehr
-const SAETZE_NOT = 6;   // nur wenn keine Übung mehr passt
+const UEBUNGEN_MEHR = 2;   // reicht die Zeit nicht: erst Sätze, dann bis zu so viele Übungen mehr
 const variante = min => (min <= 8 ? 'kurz' : min <= 20 ? 'mittel' : 'lang');
-const uebungenMax = min => { const m = E().maxUebungen || 5; return min > 20 ? Math.min(7, m + 2) : m; };
+// Aufbau je Trainingszeit (abgeleitet aus üblichen Empfehlungen): Aufwärmen und Dehnen in Sekunden, Marschieren in Sekunden,
+// Übungen im Hauptteil (bei der Einstellung 5), höchstens Sätze, Satzpause im Hauptteil
+const AUFBAU = [
+  { bis: 8, warm: 90, marsch: 60, ueb: 4, saetze: 2, dehnen: 0, pause: 10 },
+  { bis: 14, warm: 90, marsch: 60, ueb: 5, saetze: 3, dehnen: 0, pause: 10 },
+  { bis: 20, warm: 150, marsch: 60, ueb: 6, saetze: 3, dehnen: 180, pause: 10 },
+  { bis: 35, warm: 270, marsch: 90, ueb: 8, saetze: 3, dehnen: 300, pause: 30 },
+  { bis: 50, warm: 360, marsch: 120, ueb: 9, saetze: 4, dehnen: 480, pause: 30 },
+  { bis: 60, warm: 480, marsch: 120, ueb: 10, saetze: 4, dehnen: 600, pause: 45 }];
+const aufbau = min => AUFBAU.find(a => min <= a.bis) || AUFBAU[AUFBAU.length - 1];
+const uebungenMax = min => Math.max(3, aufbau(min).ueb + (E().maxUebungen || 5) - 5);
 const FRAME_ZIEL = ['marschieren', 'atmen'];
 const FEST_MARSCH = () => ({ id: 'marschieren', wert: 60, pause: 0, runden: 1, fest: true });
 const FEST_ATMEN = () => ({ id: 'atmen', wert: 60, pause: 0, runden: 1, fest: true });
@@ -206,7 +214,6 @@ function mitRahmen(liste) {
   const hinten = da.includes('atmen') ? [] : ersetzen([FEST_ATMEN()], da.concat(vorn.map(x => x.id)));
   return [].concat(vorn.flatMap(schritteVon), liste.flatMap(schritteVon), hinten.flatMap(schritteVon));
 }
-const rahmenLaenge = () => (E().aufwaermen ? dauerVon([FEST_MARSCH(), FEST_ATMEN()].flatMap(schritteVon)) : 0);
 const dauerVon = s => s.reduce((a, b) => a + b.dur, 0);
 
 // Der Wochenplan eines Tages, so wie er eingestellt ist (ohne Begrenzung)
@@ -258,24 +265,62 @@ function satzeFuellen(liste, ziel, max) {
     }
   }
 }
-// Eine Standard-Einheit füllen: Programm-Übungen in der Variante, dann Sätze bis 4, dann weitere Übungen,
-// erst zuletzt mehr Sätze. Jede Übung höchstens einmal, Aufwärmen und Ausklingen zählen nicht mit.
+// Aufwärm- und Dehnblock: eine Zeile mit fester Satzzahl (eigene Sätze gehen vor)
+function blockZeile(id, v, saetze) {
+  const z = zeileVon(ueber(id), v);
+  if (!z.saetzeFix) { z.runden = saetze; z.saetzeFix = true; }
+  return z;
+}
+const zeitVon = liste => dauerVon(liste.flatMap(schritteVon));
+const istDehnen = id => id.startsWith('dehn-');
+// Dehnübungen hinten vor das Ausatmen setzen, solange passt() zustimmt
+function dehnenDazu(hinten, belegt, v, rang, passt) {
+  const frei = alleUebungen().filter(u => istDehnen(u.id) && !belegt.includes(u.id) && !blockiert(u.id)).sort((a, b) => rang(a) - rang(b));
+  for (const u of frei) {
+    const x = blockZeile(u.id, v, 2);
+    if (!passt(x)) continue;
+    hinten.splice(Math.max(0, hinten.length - 1), 0, x); belegt.push(u.id);
+  }
+}
+// Aufwärmen und Ausklingen passend zur Trainingszeit; sanft = Yoga oder Dehnen (kein eigener Dehnblock)
+function bloecke(min, sanft, rang, belegt) {
+  const vorn = [], hinten = [];
+  if (!E().aufwaermen) return { vorn, hinten };
+  const a = aufbau(min), v = variante(min);
+  vorn.push(...ersetzen([Object.assign(FEST_MARSCH(), { wert: a.marsch })], belegt));
+  vorn.forEach(x => belegt.push(x.id));
+  for (const id of ['armkreisen', 'boxen', 'hampelmann']) {
+    if (a.warm <= 90 || belegt.includes(id) || blockiert(id)) continue;
+    const x = blockZeile(id, v, min > 35 ? 2 : 1);
+    if (zeitVon(vorn.concat(x)) > a.warm) continue;
+    vorn.push(x); belegt.push(id);
+  }
+  hinten.push(...ersetzen([FEST_ATMEN()], belegt));
+  hinten.forEach(x => belegt.push(x.id));
+  const atem = zeitVon(hinten);
+  if (a.dehnen && !sanft) dehnenDazu(hinten, belegt, v, rang, x => zeitVon(hinten.concat(x)) - atem <= a.dehnen);
+  return { vorn, hinten };
+}
+// Eine Standard-Einheit füllen: Aufwärmen und Dehnen nach Trainingszeit, Programm-Übungen im Hauptteil, dann Sätze,
+// dann weitere Übungen. Jede Übung höchstens einmal. Bleibt Zeit übrig, wird länger gedehnt.
 function einheitSchritte(einheit, mischen) {
-  const min = einheit.minuten, v = variante(min), max = uebungenMax(min);
-  const rahmenOn = E().aufwaermen;
-  const vorn = rahmenOn ? ersetzen([FEST_MARSCH()]) : [];
-  const hinten = rahmenOn ? ersetzen([FEST_ATMEN()], vorn.map(x => x.id)) : [];
-  const ziel = min * 60 - dauerVon(vorn.concat(hinten).flatMap(schritteVon));
+  const min = einheit.minuten, v = variante(min), a = aufbau(min), rahmenOn = E().aufwaermen;
+  const max = uebungenMax(min) + (rahmenOn ? 0 : 3);
   const rang = mischen ? rangHeute() : () => 0;
-  const nachRang = (a, b) => rang(a) - rang(b);
+  const nachRang = (x, y) => rang(x) - rang(y);
+  const sanft = einheit.liste.filter(x => ueber(x[0]).g >= 4 || istDehnen(x[0])).length > einheit.liste.length / 2;
+  const belegt = [];
+  const { vorn, hinten } = bloecke(min, sanft, rang, belegt);
+  const ziel = min * 60 - zeitVon(vorn.concat(hinten));
   const plaetze = einheit.liste.filter(x => !(rahmenOn && FRAME_ZIEL.includes(x[0])));
-  const belegt = vorn.concat(hinten).map(x => x.id);
   const frei = u => !belegt.includes(u.id) && !blockiert(u.id);
   const liste = [];
   let grenze = max;
-  const summe = () => dauerVon(liste.flatMap(schritteVon));
+  const summe = () => zeitVon(liste);
   const dazu = x => {
-    if (liste.length >= grenze || summe() + dauerVon(schritteVon(x)) > ziel) return false;
+    // längere Satzpausen nur, wenn die Voreinstellung nicht geändert wurde
+    if (!sanft && a.pause > 10 && E().satzpause === 10 && ueber(x.id).g < 4) x.pause = a.pause;
+    if (liste.length >= grenze || summe() + zeitVon([x]) > ziel) return false;
     liste.push(x); belegt.push(x.id); return true;
   };
   // Mit Trainingsziel: zwei passende Übungen vorab, sofern die Stelle erholt ist
@@ -291,45 +336,52 @@ function einheitSchritte(einheit, mischen) {
     if (!u) continue;
     dazu(zeileVon(u, v, u.art === basisArt(id) ? wert : undefined, u.id !== id && blockiert(id) && !ignoriert(id) ? id : ''));
   }
-  satzeFuellen(liste, ziel, SAETZE_MAX);
+  satzeFuellen(liste, ziel, a.saetze);
   // Noch Zeit: weitere Übungen, zuerst von den Arten dieses Programms; nach jeder neuen wieder Sätze
   const sorten = plaetze.map(x => sorte(ueber(x[0])));
-  const weitere = alleUebungen().filter(u => u.id !== 'treppe').sort(nachRang)
-    .sort((a, b) => sorten.includes(sorte(b)) - sorten.includes(sorte(a)));
+  const weitere = alleUebungen().filter(u => u.id !== 'treppe' && (sanft || !a.dehnen || !istDehnen(u.id))).sort(nachRang)
+    .sort((x, y) => sorten.includes(sorte(y)) - sorten.includes(sorte(x)));
   for (const mehr of [0, UEBUNGEN_MEHR]) {
     grenze = max + mehr;
     for (const u of weitere) {
       if (liste.length >= grenze || !frei(u)) continue;
-      if (dazu(zeileVon(u, v))) satzeFuellen(liste, ziel, SAETZE_MAX);
+      if (dazu(zeileVon(u, v))) satzeFuellen(liste, ziel, a.saetze);
     }
   }
-  satzeFuellen(liste, ziel, SAETZE_NOT);
+  if (rahmenOn && !sanft && min > 14) {
+    const rest = ziel - summe();
+    let dazuZeit = 0;
+    dehnenDazu(hinten, belegt, v, rang, x => { const z = zeitVon([x]); if (dazuZeit + z > rest) return false; dazuZeit += z; return true; });
+  }
   return [].concat(vorn.flatMap(schritteVon), liste.flatMap(schritteVon), hinten.flatMap(schritteVon));
 }
 // Den Tagesplan an eine andere Dauer anpassen: beim Kürzen erst Durchgänge, dann Übungen weg; beim Verlängern erst Sätze, dann Übungen
 function planAnpassen(tag, minuten) {
-  const liste = ersetzen(S().plan[tag].liste).map(x => Object.assign({}, x));
-  const ziel = minuten * 60 - rahmenLaenge();
-  const summe = () => dauerVon(liste.flatMap(schritteVon));
+  const a = aufbau(minuten), v = variante(minuten), rang = rangHeute();
+  const liste = ersetzen(S().plan[tag].liste.filter(x => !(E().aufwaermen && FRAME_ZIEL.includes(x.id)))).map(x => Object.assign({}, x));
+  const sanft = liste.filter(x => ueber(x.id).g >= 4 || istDehnen(x.id)).length > liste.length / 2;
+  const belegt = liste.map(x => x.id);
+  const { vorn, hinten } = bloecke(minuten, sanft, rang, belegt);
+  const ziel = minuten * 60 - zeitVon(vorn.concat(hinten));
+  const summe = () => zeitVon(liste);
   while (liste.length && summe() > ziel) {
-    const groesste = liste.reduce((a, b) => (b.runden > a.runden ? b : a));
+    const groesste = liste.reduce((x, y) => (y.runden > x.runden ? y : x));
     if (groesste.runden > 1) groesste.runden--;
     else if (liste.length > 1) liste.pop();
     else break;
   }
-  satzeFuellen(liste, ziel, 4);
-  const rang = rangHeute();
-  const mit = (E().aufwaermen ? FRAME_ZIEL : []).concat(liste.map(x => x.id));
-  const kandidaten = alleUebungen().filter(u => u.id !== 'treppe' && !mit.includes(u.id) && !blockiert(u.id)).sort((a, b) => rang(a) - rang(b));
+  satzeFuellen(liste, ziel, a.saetze);
+  const kandidaten = alleUebungen().filter(u => u.id !== 'treppe' && !belegt.includes(u.id) && !blockiert(u.id)
+    && (sanft || !a.dehnen || !istDehnen(u.id))).sort((x, y) => rang(x) - rang(y));
   for (const u of kandidaten) {
-    if (liste.length >= uebungenMax(minuten)) break;
-    const x = zeileVon(u, variante(minuten));
-    if (summe() + dauerVon(schritteVon(x)) > ziel) continue;
-    liste.push(x); mit.push(u.id);
-    satzeFuellen(liste, ziel, 4);
+    if (liste.length >= uebungenMax(minuten) + UEBUNGEN_MEHR) break;
+    const x = zeileVon(u, v);
+    if (!sanft && a.pause > 10 && E().satzpause === 10 && u.g < 4) x.pause = a.pause;
+    if (summe() + zeitVon([x]) > ziel) continue;
+    liste.push(x); belegt.push(u.id);
+    satzeFuellen(liste, ziel, a.saetze);
   }
-  satzeFuellen(liste, ziel, SAETZE_NOT);
-  return mitRahmen(liste);
+  return [].concat(vorn.flatMap(schritteVon), liste.flatMap(schritteVon), hinten.flatMap(schritteVon));
 }
 // Einzelne Übung von der Einzelansicht aus
 function einzelSchritte(id) {

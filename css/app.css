@@ -248,3 +248,14 @@ body::before { content:""; position:fixed; left:50%; top:52%; width:min(120vw,56
 .nach-zeile .rund.an { background:var(--knopf); color:var(--knopf-text); }
 .nach-ign { width:auto; margin-top:0; padding:.3rem .7rem; min-height:34px; font-size:.85rem; }
 dialog.fragebogen .breit { padding:.4rem 0; }
+
+/* Eingeklappte Menüabschnitte */
+details.klapp { margin:.75rem 0 0; }
+details.klapp > summary { display:flex; align-items:center; gap:.6rem; list-style:none; cursor:pointer; padding:.7rem .9rem; font-size:1rem; color:var(--text);
+  background:var(--flaeche); border:1px solid var(--linie); border-radius:14px; }
+details.klapp > summary::-webkit-details-marker { display:none; }
+details.klapp > summary .m { flex:1; display:flex; flex-direction:column; }
+details.klapp > summary small { color:var(--leise); font-size:.83rem; }
+details.klapp > summary svg { flex:none; transition:transform .15s; }
+details.klapp[open] > summary svg { transform:rotate(90deg); }
+details.klapp[open] > summary { margin-bottom:.4rem; }

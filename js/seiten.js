@@ -405,6 +405,14 @@ function verlaufSeite() {
 
 // ---------- Menü ----------
 let datenMeldung = '';
+// Größere Abschnitte im Menü sind eingeklappt; was offen ist, bleibt beim Neuzeichnen offen
+const offeneKlappen = new Set();
+document.addEventListener('toggle', e => {
+  const k = e.target.dataset && e.target.dataset.klapp;
+  if (k) offeneKlappen[e.target.open ? 'add' : 'delete'](k);
+}, true);
+const klapp = (id, titel, unter, inhalt) => '<details class="klapp" data-klapp="' + id + '"' + (offeneKlappen.has(id) ? ' open' : '') + '><summary><span class="m"><b>'
+  + titel + '</b><small>' + unter + '</small></span>' + sym('pfeil', 18) + '</summary>' + karte(inhalt) + '</details>';
 function menueSeite() {
   const e = E();
   const figuren = '<div class="breit"><div class="k"><span class="m"><b>Figur auf den Bildern</b><small>Gilt für alle Übungsbilder</small></span></div>'
@@ -420,8 +428,7 @@ function menueSeite() {
   const darst = knopfReihe('darstellung', '', [['standard', 'Standard'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], Geruest.darstellung());
   const ziele = '<div class="breit"><div class="k"><span class="m"><b>Trainingsziel</b><small>Passende Übungen kommen in „Heute“ öfter dran</small></span></div>'
     + '<select id="trainingsziel" class="eingabe" aria-label="Trainingsziel">' + Object.entries(ZIELE).map(([k, n]) => '<option value="' + k + '"' + (e.trainingsziel === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>';
-  const einschr = '<div class="breit"><div class="k"><span class="m"><b>Einschränkungen</b><small>„Schonen“ lässt Übungen aus, „Beeinträchtigt“ macht sie leichter</small></span></div></div>'
-    + Object.entries(BELASTUNG).map(([k, n]) => '<div class="breit"><div class="k"><span class="m"><b>' + n + '</b></span></div><div class="wahl" role="group" aria-label="' + n + '">'
+  const einschr = Object.entries(BELASTUNG).map(([k, n]) => '<div class="breit"><div class="k"><span class="m"><b>' + n + '</b></span></div><div class="wahl" role="group" aria-label="' + n + '">'
       + [['ok', 'OK'], ['beeintr', 'Beeinträchtigt'], ['schonen', 'Schonen']].map(([w, l]) => '<button type="button" data-a="belastung" data-feld="' + k + '" data-wert="' + w + '"'
       + (e.belastung[k] === w ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</div></div>').join('')
     + '<p><small>Ersetzt keinen ärztlichen Rat. Der kurze Fragebogen erscheint beim Start; hier kannst du ihn jederzeit ändern.</small></p>';
@@ -439,13 +446,13 @@ function menueSeite() {
       + (nameVon() ? '<button type="button" class="rund" data-a="name-weg" aria-label="Name löschen" title="Name löschen">×</button>' : '')
       + '</div><p><small>Bleibt nur auf diesem Gerät.</small></p></form>')
     + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit') + darstRow)
-    + ab('Einstellungen') + karte(figuren
+    + klapp('einstellungen', 'Einstellungen', 'Figur, Dauer, Ziel, Pausen und Töne', figuren
       + auswahl('Dauer der Einheit', 'So lang ist „Heute“', 'set', 'dauer', DAUERN.map(m => [m, m + ' Min']))
       + '<label class="zeile"><span class="m"><b>Eigene Zeit</b><small>' + DAUER_MIN + ' bis ' + DAUER_MAX + ' Minuten</small></span><input id="dauerFrei" class="eingabe kurz" type="number" inputmode="numeric" min="' + DAUER_MIN + '" max="' + DAUER_MAX + '" value="' + e.dauer + '"></label>'
       + auswahl('Wochenziel', 'So oft möchtest du pro Woche üben', 'set', 'ziel', [[3, '3'], [4, '4']])
       + tage
       + ziele
-      + auswahl('Übungen je Einheit', 'Ohne Aufwärmen und Ausklingen; über 20 Min sind es bis zu zwei mehr', 'set', 'maxUebungen', [[4, '4'], [5, '5'], [6, '6'], [7, '7']])
+      + auswahl('Übungen im Hauptteil', 'Grundzahl für 10 Minuten; längere Einheiten bekommen mehr', 'set', 'maxUebungen', [[4, '4'], [5, '5'], [6, '6'], [7, '7']])
       + auswahl('Vorbereitung', 'Vor jeder Übung', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Pause', 'Zwischen den Sätzen, wenn die Übung nichts Eigenes hat', 'set', 'satzpause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Erholung', 'Nach jeder Übung, wenn sie nichts Eigenes hat', 'set', 'erholung', [0, ...PAUSEN].map(s => [s, s + ' s']))
@@ -461,9 +468,9 @@ function menueSeite() {
       + schalter('wach', 'Bildschirm anlassen', 'Während einer Einheit')
       + schalter('startbild', 'Startbild zeigen', 'Beim Öffnen der App')
       + rueck)
-    + ab('Einschränkungen') + karte(einschr)
+    + klapp('einschraenkungen', 'Einschränkungen', '„Schonen“ lässt Übungen aus, „Beeinträchtigt“ macht sie leichter', einschr)
     + ab('Übungswerte') + karte(werte)
-    + ab('Daten und Info') + karte(zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
+    + klapp('daten', 'Daten und Info', 'Sichern, Was ist neu, Quellen', zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
       + zeile('neu', 'neu', 'Was ist neu') + zeile('quellen', 'quelle', 'Quellen und Lizenzen') + zeile('ueber', 'info', 'Über die App'))
     + ab('Weitere Apps') + karte('<a class="zeile" href="https://dieterstolpmann.github.io/" target="_blank" rel="noopener">' + sym('stern')
       + '<span class="m"><b>Alle Apps</b><small>Alle Apps der CAVE-Familie auf einer Seite</small></span>' + sym('pfeil', 18) + '</a>')];
@@ -484,6 +491,7 @@ function hilfeSeite() {
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
     ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Tut etwas weh, lässt die App die Übung aus. Bei Muskelkater macht sie die Übungen leichter. Das bleibt, bis du es änderst oder „Gut“ wählst; „Alles gut“ setzt alles zurück.'],
     ['Einschränkungen und Ziel', 'Im Menü stellst du ein, was du schonen musst (Knien, Hände, Fuß, einbeiniges Stehen, Hocke). Bei „Schonen“ kommen solche Übungen nicht vor, bei „Beeinträchtigt“ werden sie leichter. Mit dem Trainingsziel (zum Beispiel Armkraft) kommen passende Übungen öfter dran.'],
+    ['Lange und kurze Einheiten', 'Je länger die Einheit, desto mehr Übungen, Aufwärmen und Dehnen. Ab 21 Minuten sind die Satzpausen bei Kraft und Kreislauf länger, solange du die Pause im Menü nicht verstellt hast. Mehr als vier Sätze plant die App nicht.'],
     ['Nach der Einheit', 'Unter „Übungen dieser Einheit“ kannst du jede Übung einfacher oder schwieriger machen, ignorieren oder als Favorit merken.'],
     ['Haken und Woche', 'Nach einer Einheit bekommt der Tag einen Haken. Danach fragt die App kurz, wie es dir geht und ob die Einheit zu leicht oder zu schwer war. Verpasste Tage werden nicht angemahnt.'],
     ['Name und Statistik', 'Dein Name steht nur auf diesem Gerät und lässt sich im Menü ändern oder löschen. Die Statistik setzt du unter „Fortschritt“ zurück. Der alte Stand bleibt aufbewahrt und lässt sich wiederherstellen.'],
@@ -491,7 +499,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.12.0</b></p><ul><li>Pause und Erholung sind unterschiedlich gefärbt (Erholung in Lila).</li><li>Zahnrad: Werte je Trainingszeit (kurz, mittel, lang), Aktiv-Zeit oder Wiederholungen umschaltbar, „Zurück auf die Vorgabe“ immer sichtbar.</li><li>Menü: „Alle Werte auf Standard“ mit Rückgängig; Lautstärke der Töne.</li><li>Muskelkater macht Übungen leichter statt sie zu sperren; Befinden bleibt, bis du es änderst.</li><li>Kurzer Fragebogen zu Einschränkungen (Knien, Hände, Fuß, Einbein, Hocke) zu Beginn, im Menü änderbar.</li><li>Trainingsziel: Armkraft, Beine, Rumpf, Beweglichkeit, Ausdauer.</li><li>Nach der Einheit: Übungen einfacher, schwieriger, ignorieren oder als Favorit merken.</li><li>Lange Einheiten bekommen eher einen zusätzlichen Satz als eine weitere Übung.</li></ul><p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.13.0</b></p><ul><li>Lange Einheiten sind anders aufgebaut: längeres Aufwärmen, Dehnen am Ende, bei langen Zeiten längere Satzpausen und höchstens vier Sätze.</li><li>Im Menü sind die großen Abschnitte eingeklappt.</li></ul>'
+    + '<p><b>Version 0.12.0</b></p><ul><li>Pause und Erholung sind unterschiedlich gefärbt (Erholung in Lila).</li><li>Zahnrad: Werte je Trainingszeit (kurz, mittel, lang), Aktiv-Zeit oder Wiederholungen umschaltbar, „Zurück auf die Vorgabe“ immer sichtbar.</li><li>Menü: „Alle Werte auf Standard“ mit Rückgängig; Lautstärke der Töne.</li><li>Muskelkater macht Übungen leichter statt sie zu sperren; Befinden bleibt, bis du es änderst.</li><li>Kurzer Fragebogen zu Einschränkungen (Knien, Hände, Fuß, Einbein, Hocke) zu Beginn, im Menü änderbar.</li><li>Trainingsziel: Armkraft, Beine, Rumpf, Beweglichkeit, Ausdauer.</li><li>Nach der Einheit: Übungen einfacher, schwieriger, ignorieren oder als Favorit merken.</li><li>Lange Einheiten bekommen eher einen zusätzlichen Satz als eine weitere Übung.</li></ul><p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
     + '<p><b>Version 0.10.0</b></p><ul><li>Balken über der Abfolge; das Zahnrad steht jetzt daneben, das Plus links im Bild.</li><li>Weglassen fragt nach (nur heute oder dauerhaft) und lässt sich 5 Sekunden lang zurücknehmen.</li><li>Die Dauerwahl zeigt „Default“ mit Minuten.</li></ul>'
     + '<p><b>Version 0.9.0</b></p><ul><li>Eigene Sequenzen: Übungen zusammenstellen, durch Ziehen sortieren und oben auf „Heute“ statt des Standards wählen.</li><li>Auf dem Übungsbild: Zahnrad (eigene Werte, ignorieren), Plus (zur Sequenz) und Dreieck (einzeln starten).</li></ul>'
     + '<p><b>Version 0.8.0</b></p><ul><li>Jede Übung zeigt ihre Abfolge; mit „Einfacher“ und „Schwieriger“ passt sie sich an.</li><li>Über das Zahnrad legst du Sätze, Zeiten, Wiederholungen, Pausen und Erholung selbst fest.</li></ul>'
