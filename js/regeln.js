@@ -337,7 +337,9 @@ function einheitSchritte(einheit, mischen) {
     let u = mischen ? alleUebungen().filter(k => sorte(k) === sorte(vorlage) && frei(k)).sort(nachRang)[0] : (frei(vorlage) ? vorlage : null);
     if (!u) { const e = ersatz(id, belegt); u = frei(e) ? e : null; }
     if (!u) continue;
-    dazu(zeileVon(u, v, u.art === basisArt(id) ? wert : undefined, u.id !== id && blockiert(id) && !ignoriert(id) ? id : ''));
+    // Bei eingetauschtem Dehnen gilt die Programmzeit nur, wenn beide gleich viele Seiten haben (sonst halbe Haltezeit)
+    const zeitPasst = u.art === basisArt(id) && !(istDehnen(u.id) && !!u.seiten !== !!vorlage.seiten);
+    dazu(zeileVon(u, v, zeitPasst ? wert : undefined, u.id !== id && blockiert(id) && !ignoriert(id) ? id : ''));
   }
   satzeFuellen(liste, ziel, a.saetze);
   // Noch Zeit: weitere Übungen, zuerst von den Arten dieses Programms; nach jeder neuen wieder Sätze
