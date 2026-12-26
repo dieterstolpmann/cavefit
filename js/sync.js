@@ -1,25 +1,32 @@
-// Geräte-Abgleich über den Vermittler (Cloudflare KV, derselbe wie bei CAVEcast). Standardmäßig aus.
+// Geräte-Abgleich über Firebase (Firestore) mit Google-Anmeldung. Standardmäßig aus.
+// Ohne eingeschalteten Abgleich geht keine Anfrage an Google: das Firebase-Paket wird erst geladen, wenn jemand den
+// Abgleich einrichtet oder schon nutzt. Ein eigenes Firebase trägt man in js/firebase-config.js ein (Anleitung in der Hilfe).
+//
 // Jede Angabe (eine Einstellung, eine Übung, ein Verlaufseintrag …) hat einen Zeitstempel. Der jüngere Stand gewinnt,
 // und ein Löschen ist ein Stand mit Zeitstempel („weg“). So kommt nichts zurück, was ein Gerät gelöscht hat.
-// Verschlüsselt wird auf dem Gerät (AES-GCM). Der Vermittler sieht nur eine Kennung und unlesbaren Text.
-// Gekoppelt wird mit einem Code: „Mein zweites Gerät“ (mit Profil) oder „Für eine andere Person“ (nur Vermittler, eigenes Profil).
-// Der Abgleich hat einen eigenen Speicherschlüssel „cavefit.abgleich“, der nie in die Sicherungsdatei kommt.
+// Ein Dokument je Konto: nutzer/{uid} = { v, gen, rev, geloescht?, daten }. daten = gzip-komprimiertes JSON {daten, t} (Bytes).
+// Geschrieben wird nur in einer Transaktion mit Revisionsnummer: hat sich rev seit dem Lesen geändert, wird neu geholt und neu gemischt.
 (function () {
   const SCHLUESSEL = 'cavefit.abgleich';
+  const SDK = 'https://www.gstatic.com/firebasejs/11.10.0/';
   const BALD = 5000;
+  const GROESSE_MAX = 900 * 1024;
   // Diese Einstellungen gleichen sich ab. Gerätesachen (Töne, Lautstärke, Bildschirm an, Zählweise, Startbild, Ansagen,
   // Feuerwerk, YouTube, Erinnerungen) bleiben je Gerät.
   const PERSON = ['name', 'nameGefragt', 'dauer', 'ziel', 'pause', 'satzpause', 'erholung', 'maxUebungen', 'aufwaermen',
     'trainingsziel', 'trainingstage', 'umsetzen', 'favoriten', 'ignoriert', 'belastung', 'belastungGefragt', 'figur', 'meiden'];
-  const CODE_G = 'CF-G1.', CODE_P = 'CF-P1.';
+  const KONFLIKT = 'konflikt';
 
   let zustand = lade();
   let uhr = null, faellig = 0, laufend = null, nochmal = false, uebernimmt = false, gesperrt = false;
+  let fb = null, ladung = null, vorschauWert = null;
 
+  // Alte Kopplung über den Vermittler (Schlüssel „vermittler“/„profil“): verwerfen, die lokalen Daten bleiben
   function lade() {
     let z = null;
     try { z = JSON.parse(localStorage.getItem(SCHLUESSEL)); } catch (e) { z = null; }
     if (!z || typeof z !== 'object') z = {};
+    if (z.vermittler || z.profil) return { reg: {}, hinweis: 'alt' };
     z.reg = z.reg && typeof z.reg === 'object' ? z.reg : {};
     return z;
   }
@@ -28,45 +35,31 @@
     try { localStorage.setItem(SCHLUESSEL, JSON.stringify(zustand)); } catch (e) { /* Speicher voll: beim nächsten Mal wieder */ }
     window.dispatchEvent(new Event('abgleich-stand'));
   }
-  const an = () => !!(zustand.profil && zustand.vermittler);
+  const an = () => !!(zustand.an && zustand.uid);
   // Im Testmodus (Kopie der Daten) ist der Abgleich pausiert: nichts geht ins Netz
   const testAn = () => !!(window.testmodus && window.testmodus.an());
-  const vermittlerDa = () => !!(zustand.vermittler && zustand.vermittler.adresse && zustand.vermittler.schluessel);
+  const konfiguriert = () => !!(window.CAVEFIT_FIREBASE && window.CAVEFIT_FIREBASE.config && window.CAVEFIT_FIREBASE.config.apiKey
+    && window.CAVEFIT_FIREBASE.config.projectId);
+  const nativ = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
 
   // ---- Hilfen ----
   // Gleicher Inhalt = gleiche Zeichenkette, unabhängig von der Reihenfolge der Felder.
   const fest = x => Array.isArray(x) ? `[${x.map(fest).join(',')}]`
     : x && typeof x === 'object' ? `{${Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + fest(x[k])).join(',')}}`
       : JSON.stringify(x);
-  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-  const roh = s => new TextEncoder().encode(s);
-  const kennung = async () => hex(await crypto.subtle.digest('SHA-256', roh('cavefit-id:' + zustand.profil)));
-  const geheim = async () => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', roh('cavefit-daten:' + zustand.profil)), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  async function zu(text) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const dicht = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await geheim(), roh(text)));
-    const alles = new Uint8Array(12 + dicht.length);
-    alles.set(iv); alles.set(dicht, 12);
-    let s = '';
-    for (let i = 0; i < alles.length; i += 30000) s += String.fromCharCode(...alles.subarray(i, i + 30000));
-    return btoa(s);
-  }
-  async function auf(text) {
-    const alles = Uint8Array.from(atob(text), z => z.charCodeAt(0));
-    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: alles.subarray(0, 12) }, await geheim(), alles.subarray(12)));
-  }
-  async function adresse(z) {
-    const v = z || zustand.vermittler;
-    return `${v.adresse}?key=${encodeURIComponent(v.schluessel)}&profil=${await kennung()}`;
-  }
-  const grund = status => status === 400 || status === 405 ? 'alt' : status === 503 ? 'speicher' : status === 403 ? 'schluessel' : status === 429 ? 'voll' : 'netz';
   const zeit = t => Number.isFinite(t) && t >= 0 ? t : undefined;
+  const revOf = d => (d && typeof d.rev === 'number' ? d.rev : 0);
+  const zufallsGen = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, '0')).join('');
 
   // Stempel: die Uhr, aber nie kleiner als ein schon vergebener
   function stempel() {
     let hoechster = 0;
     for (const e of Object.values(zustand.reg)) if (e.t > hoechster) hoechster = e.t;
     return Math.max(Date.now(), hoechster + 1);
+  }
+  // Jede Angabe, die hochgeladen wird, braucht einen Stempel größer als 0 (sonst gilt sie beim anderen Gerät als „nichts“)
+  function stempelFuellen() {
+    for (const e of Object.values(zustand.reg)) if (!(e.t > 0)) e.t = stempel();
   }
 
   // ---- Einheiten: der Stand in kleine, einzeln abgleichbare Teile zerlegt ----
@@ -153,13 +146,14 @@
   function mische(fern, fernStempel) {
     const fernE = einheiten(fern), jetztE = einheiten(store.daten);
     const alle = new Set([...Object.keys(fernStempel), ...fernE.keys(), ...Object.keys(zustand.reg)]);
+    const vorgaben = einheiten(store.vorgabe());
     let hochladen = false, geaendert = false;
     uebernimmt = true;
     try {
       alle.forEach(k => {
         const rt = zeit(fernStempel[k]);
         if (rt === undefined) {
-          // Das andere Gerät kennt diese Angabe nicht: was hier steht, muss hoch (einmal)
+          // Das andere Gerät kennt diese Angabe nicht: was hier steht, muss hoch
           if (jetztE.has(k)) hochladen = true;
           return;
         }
@@ -167,6 +161,13 @@
         const lokal = zustand.reg[k] || { t: 0, v: jetztE.has(k) ? jetztE.get(k) : null };
         const lv = lokal.v, lt = lokal.t;
         if (rv === lv && rt === lt) return;
+        // Beim Dazukommen (t:0): steht im Konto nur die Voreinstellung (z. B. von einem frischen Gerät), hier aber
+        // etwas Eigenes, bleibt das Eigene
+        if (lt === 0 && lv !== null && lv !== rv && vorgaben.has(k) && rv === vorgaben.get(k)) {
+          zustand.reg[k] = { t: stempel(), v: lv };
+          hochladen = true;
+          return;
+        }
         const gewinnt = rt > lt || (rt === lt && String(rv) > String(lv));
         if (!gewinnt) { if (lt > rt && lv !== rv) hochladen = true; return; }
         if (rv !== lv) { setze(k, rv); geaendert = true; }
@@ -181,74 +182,132 @@
     return { hochladen, geaendert };
   }
 
-  // Ein Abgleich: holen, einarbeiten, nur bei eigener Änderung hochladen
-  async function einmal() {
-    if (store.kaputt || gesperrt) return 'kaputt';
-    const antwort = await fetch(await adresse(), { cache: 'no-store' });
-    if (antwort.status !== 200 && antwort.status !== 204) throw new Error(grund(antwort.status));
-    let fern = null;
-    if (antwort.status === 200) {
-      let doc;
-      try { doc = JSON.parse(await auf(await antwort.text())); } catch (e) { throw new Error('unlesbar'); }
-      if (doc && doc.geloescht === true) {
-        // Ein anderes Gerät hat die Kopie im Netz gelöscht: hier Abgleich aus, die eigenen Daten bleiben
-        clearTimeout(uhr); uhr = null;
-        zustand = { vermittler: zustand.vermittler, reg: {}, hinweis: 'geloescht' };
-        merke();
-        return 'geloescht';
-      }
-      if (!doc || doc.v !== 2 || !doc.t || typeof doc.t !== 'object' || !doc.daten || typeof doc.daten !== 'object') throw new Error('unlesbar');
-      const geprueft = datenPruefen(JSON.stringify({ app: 'cavefit', daten: doc.daten }));
-      if (!geprueft.ok) throw new Error('unlesbar');
-      fern = { daten: geprueft.daten, stempel: doc.t };
-    } else if (zustand.neu) {
-      // Frisch gekoppelt, aber der Vermittler hat noch nichts: nie den leeren Stand hochladen
-      throw new Error('nochNicht');
+  // ---- Firebase laden (erst, wenn der Abgleich eingerichtet wird oder schon an ist) ----
+  async function laden() {
+    if (fb) return fb;
+    if (!konfiguriert()) throw new Error('ohneFirebase');
+    if (!ladung) {
+      ladung = (async () => {
+        const [app, au, fs] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'),
+          import(SDK + 'firebase-firestore-lite.js')]);
+        const a = app.initializeApp(window.CAVEFIT_FIREBASE.config, 'cavefit');
+        fb = { au, fs, auth: au.getAuth(a), db: fs.getFirestore(a) };
+        return fb;
+      })().catch(e => { ladung = null; throw e; });
     }
-    if (blockiert()) return 'blockiert';
-    let hochladen = !!zustand.dirty;
-    if (fern) {
-      const r = mische(fern.daten, fern.stempel);
-      hochladen = hochladen || r.hochladen;
-      if (r.geaendert) {
-        // Nach dem Einmischen neu zeichnen und die Erinnerungen neu planen
-        if (typeof erinnerungPlanen === 'function') erinnerungPlanen();
-        if (typeof zeichne === 'function') zeichne();
+    return ladung;
+  }
+  // Wartet, bis die Anmeldung aus dem Speicher geprüft ist; ohne Anmeldung gibt es keine Anfrage
+  async function bereit() {
+    const f = await laden();
+    await f.auth.authStateReady();
+    return f;
+  }
+  const angemeldet = f => (f.auth.currentUser ? f.auth.currentUser.uid : null);
+  // Fehler aus Firebase auf die Meldungen der Oberfläche abbilden
+  function fehlerCode(e) {
+    const bekannt = ['ohneFirebase', 'anmelden', 'verboten', 'netz', 'voll', 'gross', 'unlesbar', 'geloescht', 'kaputt', 'testmodus',
+      'abgebrochen', 'anmeldung', 'appNeu', 'vorschau'];
+    if (e && bekannt.includes(e.message)) return e.message;
+    const c = (e && e.code) || '';
+    if (c.includes('permission-denied')) return 'verboten';
+    if (c.includes('unauthenticated')) return 'anmelden';
+    if (c.includes('resource-exhausted')) return 'voll';
+    return 'netz';
+  }
+  // Eine Anfrage an Firestore: ohne Anmeldung oder mit fremder Sitzung gar nicht erst senden
+  async function anfrage(f, uid, tun) {
+    if (angemeldet(f) !== uid) throw new Error('anmelden');
+    return tun();
+  }
+  // Der Stand im Netz: gelesen als { daten, t } (Entpacken und Prüfen), sonst „unlesbar“
+  async function lesen(doc) {
+    if (!doc.daten || typeof doc.daten.toUint8Array !== 'function' || doc.v !== 1) throw new Error('unlesbar');
+    let obj;
+    try {
+      const strom = new Blob([doc.daten.toUint8Array()]).stream().pipeThrough(new DecompressionStream('gzip'));
+      obj = JSON.parse(await new Response(strom).text());
+    } catch (e) { throw new Error('unlesbar'); }
+    if (!obj || typeof obj.daten !== 'object' || !obj.daten || typeof obj.t !== 'object' || !obj.t) throw new Error('unlesbar');
+    const geprueft = datenPruefen(JSON.stringify({ app: 'cavefit', daten: obj.daten }));
+    if (!geprueft.ok) throw new Error('unlesbar');
+    return { daten: geprueft.daten, t: obj.t };
+  }
+  async function packe(obj, f) {
+    const strom = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(strom).arrayBuffer());
+    if (bytes.length > GROESSE_MAX) throw new Error('gross');
+    return f.fs.Bytes.fromUint8Array(bytes);
+  }
+
+  // Abgleich aus: Stand im Konto bleibt, lokale Daten bleiben. Löschmarke geht nie hoch, ohne dass der Abgleich aktiv war.
+  function geloescht() {
+    clearTimeout(uhr); uhr = null;
+    zustand = { uid: zustand.uid, mail: zustand.mail, reg: {}, hinweis: 'geloescht' };
+    merke();
+    return 'geloescht';
+  }
+
+  // Ein Abgleich: holen, einarbeiten, nur bei eigener Änderung hochladen. „sofort“: auch wenn gerade etwas offen ist
+  async function einmal(sofort) {
+    if (store.kaputt) throw new Error('kaputt');
+    if (gesperrt) throw new Error('kaputt');
+    const f = await bereit();
+    const uid = zustand.uid;
+    if (!an() || angemeldet(f) !== uid) throw new Error('anmelden');
+    for (let versuch = 0; ; versuch++) {
+      const ref = f.fs.doc(f.db, 'nutzer', uid);
+      const snap = await anfrage(f, uid, () => f.fs.getDoc(ref));
+      const doc = snap.exists() ? snap.data() : null;
+      if (!zustand.neu && (!doc || doc.geloescht === true || doc.gen !== zustand.gen)) return geloescht();
+      if (zustand.neu && doc && !doc.geloescht) zustand.gen = doc.gen; // Konto hat seit dem Einschalten schon einen Stand
+      const fern = doc && !doc.geloescht ? await lesen(doc) : null;
+      if (!sofort && blockiert()) return 'blockiert';
+      let hochladen = !!zustand.dirty || !!zustand.neu;
+      if (fern) {
+        const r = mische(fern.daten, fern.t);
+        hochladen = hochladen || r.hochladen;
+        if (r.geaendert) {
+          if (typeof erinnerungPlanen === 'function') erinnerungPlanen();
+          if (typeof zeichne === 'function') zeichne();
+        }
+      }
+      if (!hochladen) { zustand.ok = Date.now(); zustand.neu = false; merke(); return 'ok'; }
+      // Ab hier ohne await bis zum Bau des Dokuments: Stand und Stempel passen zusammen
+      stempelFuellen();
+      const dok = { daten: ausZustand(), t: Object.fromEntries(Object.entries(zustand.reg).map(([k, e]) => [k, e.t])) };
+      zustand.dirty = false; // was ab jetzt dazukommt, setzt die Marke neu
+      const bytes = await packe(dok, f).catch(e => { zustand.dirty = true; throw e; });
+      try {
+        await f.fs.runTransaction(f.db, async tx => {
+          const s = await tx.get(ref);
+          const cur = s.exists() ? s.data() : null;
+          if (revOf(cur) !== revOf(doc) || (cur && cur.gen) !== (doc && doc.gen)) throw new Error(KONFLIKT);
+          tx.set(ref, { v: 1, gen: zustand.gen, rev: revOf(doc) + 1, daten: bytes });
+        });
+      } catch (e) {
+        zustand.dirty = true;
+        if (e.message === KONFLIKT && versuch < 2) { merke(); continue; } // neu holen und neu mischen
+        throw e.message === KONFLIKT ? new Error('netz') : e;
       }
       zustand.neu = false;
+      zustand.ok = Date.now();
+      merke();
+      return 'ok';
     }
-    if (!hochladen) { zustand.ok = Date.now(); return 'ok'; }
-    // Gelöscht oder in einem anderen Fenster ausgetauscht: dann nichts mehr hochladen
-    const gespeichert = (() => { try { return JSON.parse(localStorage.getItem(SCHLUESSEL)); } catch (e) { return null; } })();
-    if (gesperrt || !gespeichert || gespeichert.profil !== zustand.profil) { stoppen(); return 'gesperrt'; }
-    // Der Stand wird genau jetzt gebaut (ohne await dazwischen), damit er zu den Stempeln passt
-    const dok = JSON.stringify({ v: 2, daten: ausZustand(), t: Object.fromEntries(Object.entries(zustand.reg).map(([k, e]) => [k, e.t])) });
-    zustand.dirty = false; // was ab jetzt dazukommt, setzt die Marke neu
-    try {
-      const text = await zu(dok), ziel = await adresse();
-      if (gesperrt) { zustand.dirty = true; return 'gesperrt'; }
-      const hoch = await fetch(ziel, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
-      if (!hoch.ok) throw new Error(grund(hoch.status));
-    } catch (e) {
-      zustand.dirty = true;
-      throw e;
-    }
-    zustand.ok = Date.now();
-    return 'ok';
   }
 
   function abgleiche() {
     if (!an() || testAn() || store.kaputt || gesperrt) return Promise.resolve(false);
     if (laufend) { nochmal = true; return laufend; }
     clearTimeout(uhr); uhr = null;
-    return laufend = einmal()
+    return laufend = einmal(false)
       .then(ergebnis => {
         zustand.fehler = '';
         if (ergebnis === 'blockiert') plane(15000);
         return true;
       }, e => {
-        zustand.fehler = ['alt', 'speicher', 'schluessel', 'voll', 'netz', 'unlesbar', 'nochNicht'].includes(e.message) ? e.message : 'netz';
-        if (zustand.fehler === 'nochNicht') plane(30000);
+        zustand.fehler = fehlerCode(e);
         return false;
       })
       .finally(() => {
@@ -265,114 +324,126 @@
     uhr = setTimeout(() => { uhr = null; abgleiche(); }, ms);
   }
 
-  // ---- Codes ----
-  const b64 = obj => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const unb64 = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
-  const zufallsProfil = () => hex(crypto.getRandomValues(new Uint8Array(18)));
-  // Irgendetwas Persönliches auf dem Gerät? (dann darf es nicht für eine andere Person gebraucht werden)
-  const hatEigenesDaten = () => {
-    const d = store.daten;
-    return !!(d.verlauf.length || d.archiv.length || d.eigene.length || d.folgen.length || Object.keys(d.plan || {}).length
-      || Object.keys(d.anpassung || {}).length || Object.keys(d.stufen || {}).length || (d.befinden && Object.keys(d.befinden.werte || {}).length)
-      || (d.einstellungen.name || '').trim() || (d.einstellungen.belastungGefragt) || (d.einstellungen.favoriten || []).length
-      || (d.videoEigene || []).length || (d.videoWeg || []).length || d.folgeWahl || Object.keys((d.tour && d.tour.ziel) || {}).length);
-  };
-  // Code lesen: { art: 'geraet' | 'person', vermittler, profil? } oder { fehler }
-  function codeLesen(text) {
-    const t = String(text || '').trim();
-    if (/#geraet=/.test(t)) return { fehler: 'Das ist ein Code von CAVEcast. Für CAVEfit brauchst du den Code aus CAVEfit (Menü, „Geräte-Abgleich“).' };
-    const m = /(CF-G1|CF-P1)\.([A-Za-z0-9_-]+)/.exec(t);
-    if (!m) return { fehler: 'Das sieht nicht nach einem CAVEfit-Code aus.' };
-    const beschaedigt = { fehler: 'Der Code ist beschädigt. Bitte kopiere ihn noch einmal.' };
-    let d;
-    try { d = unb64(m[2]); } catch (e) { return beschaedigt; }
-    const adr = d && d[0], key = d && d[1];
-    if (typeof adr !== 'string' || !/^https?:\/\//i.test(adr) || typeof key !== 'string' || !key || key.length > 200) return beschaedigt;
-    if (m[1] + '.' === CODE_G) {
-      if (!/^[0-9a-f]{36}$/.test(d[2] || '')) return beschaedigt;
-      return { art: 'geraet', vermittler: { adresse: adr, schluessel: key }, profil: d[2] };
-    }
-    return { art: 'person', vermittler: { adresse: adr, schluessel: key } };
+  // ---- Einrichten: Schritt 1 lädt Firebase (aus einem Klick), Schritt 2 meldet an, Schritt 3 zeigt, was zusammengeführt wird ----
+  async function einrichten() {
+    if (testAn()) return 'testmodus';
+    if (!konfiguriert()) return 'ohneFirebase';
+    try { await laden(); return ''; } catch (e) { return fehlerCode(e); }
   }
-  // Code für das eigene zweite Gerät (mit Profil) und Code für eine andere Person (nur Vermittler)
-  function codeGeraet() { return an() ? CODE_G + b64([zustand.vermittler.adresse, zustand.vermittler.schluessel, zustand.profil]) : ''; }
-  function codePerson() { return vermittlerDa() ? CODE_P + b64([zustand.vermittler.adresse, zustand.vermittler.schluessel]) : ''; }
-
-  // Kann der Vermittler den Abgleich? '' = ja, sonst der Grund. Mit leerem Profil wird nur der Schlüssel geprüft.
-  async function pruefeVermittler(z) {
-    const v = z || zustand.vermittler;
+  // Anmelden direkt aus dem Klick (sonst blockiert der Browser das Anmelde-Fenster)
+  async function anmelden() {
+    if (testAn()) return 'testmodus';
     try {
-      const antwort = await fetch(`${v.adresse}?key=${encodeURIComponent(v.schluessel)}&profil=${'0'.repeat(64)}`, { cache: 'no-store' });
-      return antwort.status === 200 || antwort.status === 204 ? '' : grund(antwort.status);
-    } catch (e) { return 'netz'; }
-  }
-
-  // Erstes Koppeln: dieses Gerät hat die bisherigen Daten und legt das Profil an
-  async function einschalten() {
-    if (testAn()) return 'testmodus';
-    if (!vermittlerDa()) return 'vermittler';
-    const fehler = await pruefeVermittler();
-    if (fehler) return fehler;
-    zustand.profil = zufallsProfil();
-    zustand.neu = false;
-    zustand.reg = {};
-    const t = stempel();
-    einheiten(store.daten).forEach((v, k) => { zustand.reg[k] = { t, v }; });
-    zustand.dirty = true;
-    merke();
-    await abgleiche();
-    return zustand.fehler || '';
-  }
-  // Mein zweites Gerät: das Profil kommt aus dem Code, dieses Gerät holt zuerst den Stand
-  async function koppelnGeraet(c) {
-    if (testAn()) return 'testmodus';
-    const fehler = await pruefeVermittler(c.vermittler);
-    if (fehler) return fehler;
-    zustand.vermittler = c.vermittler;
-    zustand.profil = c.profil;
-    zustand.neu = true;
-    zustand.dirty = false;
-    zustand.reg = {};
-    einheiten(store.daten).forEach((v, k) => { zustand.reg[k] = { t: 0, v }; });
-    merke();
-    await abgleiche();
-    return zustand.fehler || '';
-  }
-  // Für eine andere Person: eigenes neues Profil. Nur auf einem Gerät ohne eigene Daten, sonst würden sich Daten mischen.
-  async function koppelnPerson(c) {
-    if (testAn()) return 'testmodus';
-    if (hatEigenesDaten()) return 'daten';
-    const fehler = await pruefeVermittler(c.vermittler);
-    if (fehler) return fehler;
-    zustand.vermittler = c.vermittler;
-    zustand.profil = zufallsProfil();
-    zustand.neu = false;
-    zustand.dirty = true;
-    zustand.reg = {};
-    const t = stempel();
-    einheiten(store.daten).forEach((v, k) => { zustand.reg[k] = { t, v }; });
-    merke();
-    await abgleiche();
-    return zustand.fehler || '';
-  }
-  // Vermittler aus dem Speicher von CAVEcast übernehmen: nur Adresse und Schlüssel, nie das Profil
-  function vonCavecast() {
-    try {
-      const e = JSON.parse(localStorage.getItem('pp:einstellungen'));
-      const v = e && e.vermittler;
-      if (v && typeof v.adresse === 'string' && typeof v.schluessel === 'string' && /^https?:\/\//.test(v.adresse) && v.schluessel) {
-        zustand.vermittler = { adresse: v.adresse, schluessel: v.schluessel };
-        merke();
-        return true;
+      const f = await laden();
+      if (nativ()) {
+        // App 1.0 hat noch keine Anmeldung
+        if (/CAVEfit-Android\/1\.0\b/.test(navigator.userAgent)) return 'appNeu';
+        let r;
+        try {
+          r = await window.Capacitor.nativePromise('CaveLogin', 'anmelden', { clientId: window.CAVEFIT_FIREBASE.webClientId });
+        } catch (e) {
+          if (e && e.code === 'abgebrochen') return 'anmelden';
+          if (e && (e.code === 'UNIMPLEMENTED' || /unable to find plugin|not implemented/i.test(e.message || ''))) return 'appNeu';
+          console.error(e);
+          return 'anmeldung';
+        }
+        await f.au.signInWithCredential(f.auth, f.au.GoogleAuthProvider.credential(r.idToken));
+      } else {
+        const anbieter = new f.au.GoogleAuthProvider();
+        anbieter.setCustomParameters({ prompt: 'select_account' });
+        await f.au.signInWithPopup(f.auth, anbieter);
       }
-    } catch (e) { /* nichts da */ }
-    return false;
+      return '';
+    } catch (e) {
+      if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return 'anmelden';
+      if (e && e.code === 'auth/network-request-failed') return 'netz';
+      if (e && e.message === 'netz') return 'netz';
+      if (e && e.message === 'ohneFirebase') return 'ohneFirebase';
+      console.error(e);
+      return 'anmeldung';
+    }
   }
-  // Abgleich aus: Profil und Stand auf diesem Gerät löschen. Der Stand im Netz bleibt liegen.
-  function ausschalten() {
-    clearTimeout(uhr); uhr = null;
-    zustand = { vermittler: zustand.vermittler, reg: {} };
+  // Schritt 3: liest das Konto (ändert nichts) und zeigt, was zusammengeführt wird. Liefert { fehler } oder die Vorschau.
+  async function vorschauen() {
+    try {
+      if (testAn()) throw new Error('testmodus');
+      if (store.kaputt) throw new Error('kaputt');
+      const f = await bereit();
+      const uid = angemeldet(f);
+      if (!uid) throw new Error('anmelden');
+      const ref = f.fs.doc(f.db, 'nutzer', uid);
+      const snap = await anfrage(f, uid, () => f.fs.getDoc(ref));
+      const doc = snap.exists() ? snap.data() : null;
+      const konto = doc && !doc.geloescht ? await lesen(doc) : null;
+      const zaehle = d => ({ verlauf: (d.verlauf || []).length, archiv: (d.archiv || []).length });
+      vorschauWert = { uid, gen: konto ? doc.gen : null, mail: f.auth.currentUser.email || '', neuAnfang: !konto };
+      return {
+        mail: vorschauWert.mail,
+        lokal: zaehle(store.daten),
+        konto: konto ? zaehle(konto.daten) : null,
+        anderes: !!(zustand.uid && zustand.uid !== uid)
+      };
+    } catch (e) {
+      return { fehler: fehlerCode(e) };
+    }
+  }
+  // Schritt 4: einschalten, nach der Bestätigung. Der Abgleich gilt erst als an, wenn der erste Abgleich geklappt hat.
+  async function einschalten() {
+    try { return await einschaltenJetzt(); } catch (e) { return fehlerCode(e); }
+  }
+  async function einschaltenJetzt() {
+    if (testAn()) return 'testmodus';
+    if (store.kaputt) return 'kaputt';
+    const f = await bereit();
+    const uid = angemeldet(f);
+    if (!uid || !vorschauWert || vorschauWert.uid !== uid) return 'vorschau';
+    const v = vorschauWert;
+    vorschauWert = null;
+    const vorher = { uid: zustand.uid, mail: zustand.mail, an: zustand.an, gen: zustand.gen, reg: zustand.reg, neu: zustand.neu };
+    const lokal = einheiten(store.daten);
+    zustand.reg = {};
+    if (v.neuAnfang) {
+      // Kein Stand im Konto: alles, was hier ist, ist neu und bekommt jetzt einen Stempel
+      zustand.gen = zufallsGen();
+      zustand.neu = true;
+      const t = stempel();
+      lokal.forEach((val, k) => { zustand.reg[k] = { t, v: val }; });
+    } else {
+      // Stand im Konto: was hier steht, hat den ältesten Stempel, das Konto gewinnt bei Konflikten
+      zustand.gen = v.gen;
+      zustand.neu = false;
+      lokal.forEach((val, k) => { zustand.reg[k] = { t: 0, v: val }; });
+    }
+    zustand.uid = uid;
+    zustand.mail = v.mail;
+    zustand.an = true;
+    zustand.dirty = false;
+    zustand.hinweis = '';
+    zustand.fehler = '';
     merke();
+    try {
+      if (await einmal(true) === 'geloescht') return 'geloescht';
+    } catch (e) {
+      Object.assign(zustand, { uid: vorher.uid, mail: vorher.mail, an: false, gen: vorher.gen, reg: vorher.reg, neu: vorher.neu });
+      merke();
+      return fehlerCode(e);
+    }
+    zustand.fehler = '';
+    merke();
+    plane(BALD);
+    return '';
+  }
+  // Abmelden: der Abgleich bleibt aus, lokale Daten bleiben, der Stand im Konto bleibt
+  async function abmelden() {
+    if (fb) { try { await fb.au.signOut(fb.auth); } catch (e) { /* schon abgemeldet */ } }
+  }
+  // Abgleich aus: Stand im Konto bleibt. Für später merkt sich das Gerät das Konto.
+  async function ausschalten() {
+    if (laufend) await laufend; // ein laufender Abgleich rechnet noch mit dem bisherigen Stand
+    clearTimeout(uhr); uhr = null;
+    zustand = { uid: zustand.uid, mail: zustand.mail, reg: {} };
+    merke();
+    await abmelden();
   }
 
   // ---- Alles löschen ----
@@ -382,29 +453,34 @@
     gesperrt = true;
     clearTimeout(uhr); uhr = null;
   }
-  // Gelöscht-Marke im Netz: verschlüsselt, ersetzt den Stand. Andere Geräte schalten den Abgleich ab und laden nichts hoch.
+  // Löschmarke im Konto: ersetzt den Stand, bekommt eine neue Kennung für den Neuanfang. Andere Geräte schalten ab.
   async function loeschenImNetz() {
     if (!an() || testAn()) return '';
     stoppen();
     if (laufend) await laufend; // ein laufender Abgleich darf die Marke nicht mehr überschreiben
-    const text = await zu(JSON.stringify({ v: 2, geloescht: true, t: {} }));
     try {
-      const antwort = await fetch(await adresse(), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
-      if (antwort.ok) return '';
-      weiter();
-      return grund(antwort.status);
-    } catch (e) { weiter(); return 'netz'; }
+      const f = await bereit();
+      const uid = zustand.uid;
+      const ref = f.fs.doc(f.db, 'nutzer', uid);
+      const neu = zufallsGen();
+      await anfrage(f, uid, () => f.fs.runTransaction(f.db, async tx => {
+        const s = await tx.get(ref);
+        const cur = s.exists() ? s.data() : null;
+        tx.set(ref, { v: 1, geloescht: true, gen: neu, rev: revOf(cur) + 1 });
+      }));
+      return '';
+    } catch (e) { weiter(); return fehlerCode(e); }
   }
   function weiter() { gesperrt = false; plane(BALD); }
   // Ein anderes Fenster hat den Abgleich gelöscht: hier auch sofort aus
   window.addEventListener('storage', e => { if (e.key === SCHLUESSEL && e.newValue === null) stoppen(); });
   function hinweisWeg() { zustand.hinweis = ''; merke(); }
 
-  // Gekoppelt, aber die Daten fehlen oder sind beschädigt: das sind keine Löschungen. Alles gilt als „ganz alt“ (wie beim
-  // Koppeln), der Stand aus dem Netz gewinnt, und ein leerer Stand wird nie hochgeladen.
+  // Eingeschaltet, aber die Daten fehlen oder sind beschädigt: das sind keine Löschungen. Alles gilt als „ganz alt“ (wie
+  // beim Dazukommen), der Stand aus dem Konto gewinnt, und ein leerer Stand wird nie hochgeladen.
   const datenFehlen = () => { try { return localStorage.getItem('cavefit.daten') === null; } catch (e) { return true; } };
-  if (zustand.profil && zustand.vermittler && !testAn() && (store.kaputt || datenFehlen())) {
-    zustand.reg = {}; zustand.neu = true; zustand.dirty = false;
+  if (an() && !testAn() && (store.kaputt || datenFehlen())) {
+    zustand.reg = {}; zustand.neu = false; zustand.dirty = false;
     einheiten(store.daten).forEach((v, k) => { zustand.reg[k] = { t: 0, v }; });
     merke();
   }
@@ -416,8 +492,8 @@
   if (an()) plane(1500);
 
   window.abgleich = {
-    an, vermittlerDa, stand: () => zustand, abgleiche, einschalten, ausschalten, koppelnGeraet, koppelnPerson,
-    codeGeraet, codePerson, codeLesen, vonCavecast, hatEigenesDaten, blockiert, stoppen, loeschenImNetz, hinweisWeg,
+    an, konfiguriert, stand: () => zustand, einrichten, anmelden, vorschauen, einschalten, abmelden, ausschalten,
+    abgleiche, loeschenImNetz, stoppen, hinweisWeg, nativ,
     anzahl: () => ({ verlauf: store.daten.verlauf.length, archiv: store.daten.archiv.length })
   };
 })();

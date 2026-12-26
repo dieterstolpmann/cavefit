@@ -3,7 +3,7 @@ const SEITEN = {
   folge: folgeSeite, videos: videosSeite, aktiv: aktivSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
   plan: planSeite, apk: apkSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
-  hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite, abgleich: abgleichSeite
+  hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite, abgleich: abgleichSeite, firebase: firebaseSeite
 };
 const HAUPT = ['heute', 'uebungen', 'aktiv', 'verlauf', 'menue'];
 const NAMEN = { heute: 'Heute', uebungen: 'Übungen', aktiv: 'Aktivität', verlauf: 'Fortschritt', menue: 'Menü' };
@@ -159,12 +159,13 @@ document.addEventListener('click', e => {
     case 'urteil': if (lauf) { lauf.urteil = d.wert; fertigZeigen(); } return;
     case 'speichern': return ablaufSpeichern();
     case 'eigen-weg': return eigeneLoeschen(d.arg);
-    case 'abgleich-an': return abgleichAn();
+    case 'abgleich-einrichten': return abgleichEinrichten();
+    case 'abgleich-anmelden': return abgleichAnmelden();
+    case 'abgleich-neu-anmelden': return abgleichNeuAnmelden();
+    case 'abgleich-einschalten': return abgleichEinschalten();
+    case 'abgleich-abbrechen': return abgleichAbbrechen();
     case 'abgleich-aus': return abgleichAus();
     case 'abgleich-jetzt': return abgleichJetzt();
-    case 'abgleich-cavecast': return abgleichCavecast();
-    case 'abgleich-koppeln': return abgleichKoppeln();
-    case 'abgleich-kopieren': return abgleichKopieren(d.arg);
     case 'abgleich-hinweis-weg': abgleich.hinweisWeg(); return zeichne();
     case 'loesch-stufe': loeschStufe = Number(d.arg); return zeichne();
     case 'loesch-nur': return alleLoeschen(false);
@@ -387,16 +388,62 @@ document.addEventListener('error', e => {
 }, true);
 
 // ---------- Geräte-Abgleich (Seite im Menü, Logik in js/sync.js) ----------
-async function abgleichAn() {
-  abgleichMeldung = 'Der Abgleich wird eingerichtet …';
+// Ablauf: einrichten (Firebase laden) → mit Google anmelden → Vorschau → einschalten. Erst dann geht etwas ins Netz.
+async function abgleichEinrichten() {
+  abgleichMeldung = 'Firebase wird geladen …';
   zeichne();
-  const fehler = await abgleich.einschalten();
-  abgleichMeldung = fehler ? abgleichText(fehler) : 'Eingeschaltet. Dieses Gerät hat deine Daten angelegt. Deine anderen Geräte holen sie mit dem Code.';
+  const fehler = await abgleich.einrichten();
+  abgleichSchritt = fehler ? '' : 'bereit';
+  abgleichMeldung = fehler ? abgleichText(fehler) : 'Bereit. Jetzt mit Google anmelden. Erst danach wird etwas übertragen.';
   zeichne();
 }
-function abgleichAus() {
-  if (!confirm('Den Abgleich auf diesem Gerät ausschalten? Der Stand im Netz bleibt erhalten, dieses Gerät gleicht danach nicht mehr ab.')) return;
-  abgleich.ausschalten();
+async function abgleichAnmelden() {
+  abgleichMeldung = 'Anmeldung …';
+  zeichne();
+  const fehler = await abgleich.anmelden();
+  if (fehler) {
+    abgleichMeldung = abgleichText(fehler);
+    if (fehler === 'verboten') await abgleich.abmelden();
+    zeichne();
+    return;
+  }
+  const v = await abgleich.vorschauen();
+  if (v.fehler) {
+    abgleichMeldung = abgleichText(v.fehler);
+    abgleichVorschau = null;
+    if (v.fehler === 'verboten') { await abgleich.abmelden(); abgleichSchritt = 'bereit'; }
+  } else {
+    abgleichVorschau = v;
+    abgleichMeldung = '';
+  }
+  zeichne();
+}
+// Sitzung abgelaufen: nur neu anmelden, der Abgleich und seine Stempel bleiben
+async function abgleichNeuAnmelden() {
+  const fehler = await abgleich.anmelden();
+  if (fehler) { abgleichMeldung = abgleichText(fehler); return zeichne(); }
+  return abgleichJetzt();
+}
+async function abgleichEinschalten() {
+  abgleichMeldung = 'Der Stand wird zusammengeführt …';
+  zeichne();
+  const fehler = await abgleich.einschalten();
+  abgleichVorschau = null;
+  if (fehler === 'verboten') { await abgleich.abmelden(); abgleichSchritt = 'bereit'; }
+  if (!fehler) abgleichSchritt = '';
+  abgleichMeldung = fehler ? abgleichText(fehler) : 'Eingeschaltet. Dein Stand ist zusammengeführt und abgeglichen.';
+  zeichne();
+}
+async function abgleichAbbrechen() {
+  abgleichVorschau = null;
+  abgleichSchritt = '';
+  await abgleich.abmelden();
+  abgleichMeldung = 'Nichts wurde eingeschaltet.';
+  zeichne();
+}
+async function abgleichAus() {
+  if (!confirm('Den Abgleich auf diesem Gerät ausschalten? Dieses Gerät meldet sich ab. Der Stand im Konto bleibt erhalten, deine Daten auf diesem Gerät auch.')) return;
+  await abgleich.ausschalten();
   abgleichMeldung = 'Der Abgleich ist auf diesem Gerät ausgeschaltet.';
   zeichne();
 }
@@ -407,51 +454,6 @@ async function abgleichJetzt() {
   const fehler = abgleich.stand().fehler;
   abgleichMeldung = fehler ? abgleichText(fehler) : 'Abgeglichen.';
   zeichne();
-}
-function abgleichCavecast() {
-  abgleichMeldung = abgleich.vonCavecast()
-    ? 'Der Zugang zum Vermittler aus CAVEcast ist übernommen. Übernommen werden nur Adresse und Schlüssel, nie das Profil.'
-    : 'In CAVEcast ist auf diesem Gerät kein Zugang zum Vermittler eingetragen.';
-  zeichne();
-}
-// Code einfügen: „Mein zweites Gerät“ (mit Profil) oder „Für eine andere Person“ (nur Zugang, eigenes Profil)
-async function abgleichKoppeln() {
-  const feld = document.getElementById('abgleichcode');
-  const c = abgleich.codeLesen(feld ? feld.value : '');
-  if (c.fehler) { abgleichMeldung = c.fehler; return zeichne(); }
-  if (abgleich.an()) { abgleichMeldung = 'Auf diesem Gerät ist der Abgleich schon eingeschaltet. Zum Wechseln erst ausschalten.'; return zeichne(); }
-  let ziel = c.vermittler.adresse;
-  try { ziel = new URL(c.vermittler.adresse).host; } catch (e) { /* Adresse so zeigen */ }
-  if (!confirm('Dieser Code speichert deine Daten verschlüsselt unter „' + ziel + '“. Nur weitermachen, wenn der Code von dir selbst oder deiner Familie stammt. Weiter?')) {
-    abgleichMeldung = 'Nichts wurde gekoppelt.';
-    return zeichne();
-  }
-  if (c.art === 'geraet') {
-    const n = abgleich.anzahl();
-    if ((n.verlauf || n.archiv) && !confirm('Auf diesem Gerät sind ' + n.verlauf + ' Einheiten im Verlauf und ' + n.archiv + ' im aufbewahrten Stand. Sie werden mit dem Stand deines anderen Geräts zusammengeführt. Weiter?')) {
-      abgleichMeldung = 'Nichts wurde gekoppelt.';
-      return zeichne();
-    }
-    abgleichMeldung = 'Der Stand wird geholt …';
-    zeichne();
-    const fehler = await abgleich.koppelnGeraet(c);
-    abgleichMeldung = fehler ? abgleichText(fehler) : 'Gekoppelt. Der Stand von deinem anderen Gerät ist da.';
-  } else {
-    const fehler = await abgleich.koppelnPerson(c);
-    abgleichMeldung = fehler === 'daten'
-      ? 'Auf diesem Gerät sind schon Daten. Für eine andere Person nur auf einem Gerät ohne eigene Daten einrichten. Sichere sie vorher (Menü, „Daten sichern und laden“).'
-      : (fehler ? abgleichText(fehler) : 'Eingerichtet. Dieses Gerät hat jetzt ein eigenes Profil.');
-  }
-  if (feld) feld.value = '';
-  zeichne();
-}
-function abgleichKopieren(id) {
-  const feld = document.getElementById(id);
-  if (!feld) return;
-  feld.select();
-  const meldung = () => { abgleichMeldung = 'Der Code ist kopiert.'; zeichne(); };
-  if (navigator.clipboard) navigator.clipboard.writeText(feld.value).then(meldung, () => { document.execCommand('copy'); meldung(); });
-  else { document.execCommand('copy'); meldung(); }
 }
 
 // ---------- Alles löschen (Knopf unten auf „Daten sichern und laden“) ----------
@@ -479,6 +481,7 @@ async function alleLoeschen(mitNetz) {
     }
   }
   abgleich.stoppen();
+  if (!test) await abgleich.abmelden(); // Anmeldung auf diesem Gerät weg, der Stand im Konto bleibt, bis die Löschmarke gesetzt ist
   store.sperren();
   if (!test && huelleDa()) {
     await erinnerungAnhalten();

@@ -2,5 +2,5 @@
 // Die Farben stehen oben in css/app.css.
 window.MARKE = {
   name: 'CAVEfit',
-  version: '0.20.0'
+  version: '0.21.0'
 };

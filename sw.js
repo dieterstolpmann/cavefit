@@ -1,6 +1,6 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-043';
-const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
+const LAGER = 'cavefit-044';
+const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt', 'firebase-regeln-vorlage.txt',
   'css/geruest.css', 'css/app.css', 'css/gross.css',
   'js/marke.js', 'js/testmodus.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/wischen.js', 'js/pruefen.js', 'js/huelle.js', 'js/aktivitaet.js', 'js/tour.js', 'js/eintragen.js', 'js/fortschritt.js', 'js/erinnerung.js', 'js/sync.js', 'js/app.js', 'js/meldung.js', 'js/zurueck.js', 'js/splash.js',
   'daten/uebungen.js', 'daten/einheiten.js', 'daten/videos.js',
@@ -226,7 +226,9 @@ self.addEventListener('install', e => {
   self.skipWaiting();
   // 'reload': beim Update nie alte Dateien aus dem Browser-Zwischenspeicher übernehmen.
   e.waitUntil(caches.open(LAGER)
-    .then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' }))))
+    .then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })))
+      // Die Firebase-Angaben sind optional (eigene Kopie ohne Datei): fehlt sie, bricht die Installation nicht ab
+      .then(() => c.add(new Request('js/firebase-config.js', { cache: 'reload' })).catch(() => {})))
     .then(alleBilderHolen));
 });
 // Nur eigene alte Speicher löschen: auf derselben Adresse liegen auch andere Apps.

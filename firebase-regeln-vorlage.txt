@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Nur diese Google-Konten dürfen CAVEfit-Daten lesen und schreiben.
+    // Ersetze DEINE-ADRESSE@gmail.com durch die Google-Adresse, mit der du dich anmeldest.
+    // Mehrere Konten: Komma zwischen die Adressen in die Liste schreiben.
+    function erlaubt() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'DEINE-ADRESSE@gmail.com'
+        ];
+    }
+    // Jedes Konto kommt nur an seinen eigenen Stand (nutzer/{Konto-Kennung})
+    match /nutzer/{uid} {
+      allow read, write: if erlaubt() && request.auth.uid == uid;
+    }
+  }
+}

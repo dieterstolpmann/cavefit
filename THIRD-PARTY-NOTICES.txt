@@ -1,6 +1,6 @@
 Drittanbieter-Hinweise zu CAVEfit
 
-Fremde Bibliotheken: keine. Die App läuft ohne externe Skripte, Schriften oder Schablonen.
+Fremde Bibliotheken: Das Firebase JavaScript SDK von Google (Apache-2.0, https://github.com/firebase/firebase-js-sdk). Es wird nicht mitgeliefert, sondern erst beim Einrichten des Geräte-Abgleichs von Google geladen (Module firebase-app, firebase-auth, firebase-firestore-lite, Version 11.10.0). Ohne Geräte-Abgleich wird nichts davon geladen. Sonst läuft die App ohne externe Skripte, Schriften oder Schablonen.
 
 Bilder: Die Übungsbilder (img/uebungen/) und das App-Symbol (img/icon-*.png) wurden mit Google Gemini
 erstellt. Die Nutzungsbedingungen von Google Gemini gelten dafür. Sie stehen nicht unter der MIT-Lizenz

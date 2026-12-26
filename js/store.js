@@ -1,5 +1,5 @@
 // Alle Daten liegen im Browser-Speicher (Schlüssel „cavefit.daten“). Kein Konto. Nur wenn der Geräte-Abgleich eingeschaltet ist,
-// geht der Stand verschlüsselt an den Vermittler (js/sync.js). Der Abgleich hat einen eigenen Schlüssel „cavefit.abgleich“.
+// geht der Stand über Firebase (Google) an das Konto (js/sync.js). Der Abgleich hat einen eigenen Schlüssel „cavefit.abgleich“.
 // Verlaufseinträge bekommen eine Kennung (id): neue zufällig, alte aus Datum, Einheit, Werten und Reihenfolge (ohne Zufall),
 // damit dieselbe Einheit nach Sicherung und Wiederherstellung nicht doppelt auftaucht.
 function neueKennung() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }

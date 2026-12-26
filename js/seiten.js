@@ -478,52 +478,84 @@ function menueSeite() {
 }
 // Geräte-Abgleich: Seite im Menü. Die Logik steckt in js/sync.js, hier nur Anzeige und Texte.
 let abgleichMeldung = '';
+let abgleichSchritt = '';      // 'bereit' = Firebase ist geladen, die Anmeldung kann kommen
+let abgleichVorschau = null;   // Ergebnis von abgleich.vorschauen(): wird vor dem Einschalten gezeigt
 const abgleichFehler = {
   testmodus: 'Im Testmodus ist der Geräte-Abgleich pausiert. Beende den Testmodus, dann geht es.',
-  alt: 'Der Vermittler ist noch auf einer älteren Fassung.',
-  speicher: 'Der Vermittler hat gerade keinen Speicher frei.',
-  schluessel: 'Der Zugang zum Vermittler stimmt nicht (mehr). Prüfe den Code oder den Zugang aus CAVEcast.',
-  voll: 'Das Tageskontingent des Vermittlers ist aufgebraucht. Morgen geht es weiter.',
-  netz: 'Kein Netz, oder der Vermittler antwortet nicht. Es wird später erneut versucht.',
+  ohneFirebase: 'In dieser Kopie von CAVEfit ist noch kein Firebase eingerichtet. Ohne Sync kannst du CAVEfit ganz normal nutzen. Wie du ein eigenes Firebase einrichtest, steht unter „Eigenes Firebase einrichten“.',
+  anmelden: 'Bitte melde dich mit deinem Google-Konto an. Dann geht es weiter.',
+  verboten: 'Dieses Konto ist hier nicht freigeschaltet. Ohne Sync kannst du CAVEfit ganz normal nutzen. Für den Sync brauchst du ein eigenes Firebase, siehe „Eigenes Firebase einrichten“. Deine Daten auf diesem Gerät bleiben unberührt.',
+  netz: 'Kein Netz, oder Firebase antwortet nicht. Es wird später erneut versucht.',
+  voll: 'Das Tageskontingent von Firebase ist aufgebraucht. Morgen geht es weiter.',
+  gross: 'Dein Stand ist zu groß für den Abgleich (mehr als 900 KB). Es wurde nichts hochgeladen.',
   unlesbar: 'Der Stand im Netz lässt sich nicht lesen. Er wurde nicht verändert, auf diesem Gerät ist alles wie vorher.',
-  nochNicht: 'Der Vermittler hat noch nichts. Es wird später erneut versucht.',
-  vermittler: 'Zuerst einen Zugang zum Vermittler eintragen: „Zugang aus CAVEcast übernehmen“ oder einen Code einfügen.',
   kaputt: 'Die gespeicherten Daten auf diesem Gerät sind beschädigt. Der Abgleich bleibt aus, damit nichts überschrieben wird.',
-  geloescht: 'Die Kopie im Netz wurde auf einem anderen Gerät gelöscht. Der Abgleich ist hier ausgeschaltet, deine Daten bleiben.',
-  gesperrt: 'Der Abgleich ist gestoppt, weil die Daten gelöscht wurden.'
+  geloescht: 'Die Kopie im Netz wurde auf einem anderen Gerät gelöscht oder neu angelegt. Der Abgleich ist hier ausgeschaltet, deine Daten bleiben.',
+  anmeldung: 'Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.',
+  appNeu: 'Für die Anmeldung in der Android-App brauchst du die neue App-Version. Bitte installiere sie (Menü, „Daten und Info“, „Android-App“).',
+  vorschau: 'Bitte zuerst anmelden und die Vorschau ansehen, dann einschalten.',
+  alt: 'Die alte Kopplung über den Vermittler gibt es nicht mehr. Deine Daten auf diesem Gerät sind geblieben. Richte den Abgleich neu ein.'
 };
 const abgleichText = k => abgleichFehler[k] || 'Das hat nicht geklappt (' + k + '). Es wird später erneut versucht.';
+const abgEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function abgleichSeite() {
   const st = abgleich.stand(), an = abgleich.an();
   const zeitpunkt = st.ok ? new Date(st.ok).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
-  let h = karte(text('<p>' + (an ? 'Eingeschaltet' + (zeitpunkt ? '. Zuletzt abgeglichen: ' + zeitpunkt : '') + '.' : 'Ausgeschaltet. Standardmäßig ist der Abgleich aus.') + '</p>'
-    + (an && st.fehler ? '<p><b>' + abgleichText(st.fehler) + '</b></p>' : '')));
+  let h = '';
+  if (st.hinweis === 'alt') h += karte(text('<p><b>' + abgleichFehler.alt + '</b></p>')) + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-hinweis-weg">Verstanden</button></div>';
   if (st.hinweis === 'geloescht') h += karte(text('<p><b>' + abgleichFehler.geloescht + '</b></p>')) + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-hinweis-weg">Verstanden</button></div>';
   if (abgleichMeldung) h += karte(text('<p role="status">' + abgleichMeldung + '</p>'));
   if (an) {
-    h += '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-jetzt">Jetzt abgleichen</button>'
+    h += karte(text('<p>Eingeschaltet, angemeldet als <b>' + abgEsc(st.mail || 'unbekannt') + '</b>.' + (zeitpunkt ? ' Zuletzt abgeglichen: ' + zeitpunkt + '.' : '') + '</p>'
+      + (st.fehler ? '<p><b>' + abgleichText(st.fehler) + (st.fehler === 'anmelden' && st.mail ? ' Bitte wieder mit ' + abgEsc(st.mail) + '.' : '') + '</b></p>' : '')));
+    h += '<div class="knoepfe">' + (st.fehler === 'anmelden' ? '<button type="button" class="gross" data-a="abgleich-neu-anmelden">Neu anmelden</button>' : '')
+      + '<button type="button" class="gross" data-a="abgleich-jetzt">Jetzt abgleichen</button>'
       + '<button type="button" class="neben" data-a="abgleich-aus">Ausschalten</button></div>';
-    h += ab('Mein zweites Gerät') + karte(text('<p>Für deine eigenen Geräte (Handy, Tablet, Android-App). Der Code enthält dein Profil: nicht an andere weitergeben.</p>')
-      + '<textarea class="eingabe" id="code-geraet" readonly rows="3">' + abgleich.codeGeraet() + '</textarea>')
-      + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-kopieren" data-arg="code-geraet">Code kopieren</button></div>';
-    h += ab('Für eine andere Person') + karte(text('<p>Nur der Zugang zum Vermittler, <b>ohne</b> dein Profil. Die Person richtet damit auf einem Gerät ohne eigene Daten ihr eigenes Profil ein.</p>')
-      + '<textarea class="eingabe" id="code-person" readonly rows="3">' + abgleich.codePerson() + '</textarea>')
-      + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-kopieren" data-arg="code-person">Code kopieren</button></div>';
+    h += karte(text('<p><small>Ausschalten meldet dieses Gerät ab. Dein Stand im Konto bleibt, deine Daten auf diesem Gerät auch.</small></p>'));
+  } else if (!abgleich.konfiguriert()) {
+    h += karte(text('<p>' + abgleichFehler.ohneFirebase + '</p>'))
+      + '<div class="knoepfe"><button type="button" class="neben" data-a="gehe" data-seite="firebase">Eigenes Firebase einrichten</button></div>';
+  } else if (abgleichVorschau) {
+    const v = abgleichVorschau;
+    const zahl = z => z.verlauf + ' Verlaufseinträge, ' + z.archiv + ' aufbewahrt';
+    h += karte(text('<p>Angemeldet als <b>' + abgEsc(v.mail) + '</b>.</p>'
+      + '<p>Auf diesem Gerät: ' + zahl(v.lokal) + '.</p>'
+      + '<p>Im Konto: ' + (v.konto ? zahl(v.konto) : 'noch nichts. Dieses Gerät legt den Stand an') + '.</p>'
+      + (v.anderes ? '<p><b>Bisher war ein anderes Konto eingerichtet.</b> Bist du sicher, dass dieses Konto zu dir gehört?</p>' : '')
+      + (v.konto ? '<p>Beide Stände werden zusammengeführt. Haben beide dieselbe Einstellung geändert, gilt das Konto.</p>' : '')));
+    h += '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-einschalten">' + (v.konto ? 'Einschalten und zusammenführen' : 'Einschalten') + '</button>'
+      + '<button type="button" class="neben" data-a="abgleich-abbrechen">Abbrechen</button></div>';
+  } else if (abgleichSchritt === 'bereit') {
+    h += karte(text('<p>Melde dich mit dem Google-Konto an, das für diesen Sync freigeschaltet ist. Danach siehst du eine Vorschau. Erst nach deiner Bestätigung wird etwas übertragen.</p>'))
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-anmelden">Mit Google anmelden</button>'
+      + '<button type="button" class="neben" data-a="abgleich-abbrechen">Abbrechen</button></div>';
   } else {
-    if (abgleich.vermittlerDa()) {
-      h += karte(text('<p>Dieses Gerät hat deine Daten und legt das Profil an. Danach kannst du mit dem Code „Mein zweites Gerät“ weitere Geräte koppeln.</p>'))
-        + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-an">Abgleich einschalten</button></div>';
-    } else {
-      h += karte(text('<p>Es gibt noch keinen Zugang zum Vermittler. Den kannst du aus CAVEcast übernehmen (dort auf diesem Gerät eingerichtet) oder über einen Code einfügen.</p>'))
-        + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-cavecast">Zugang aus CAVEcast übernehmen</button></div>';
-    }
-    h += ab('Code einfügen') + karte(text('<p>Hier den Code oder den Link einfügen, den du auf deinem anderen Gerät siehst.</p>')
-      + '<input class="eingabe" id="abgleichcode" type="text" autocomplete="off" placeholder="Code oder Link einfügen">')
-      + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-koppeln">Koppeln</button></div>';
+    h += karte(text('<p>Der Abgleich läuft über Firebase, einen Dienst von Google. Ein Gerät richtet ihn ein, die anderen melden sich mit demselben Google-Konto an. Ohne Abgleich brauchst du kein Konto.</p>'))
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-einrichten">Sync einrichten</button></div>';
   }
-  h += ab('Was wohin geht') + karte(text('<p>Ist der Abgleich eingeschaltet, geht dein Stand verschlüsselt an den Vermittler (Cloudflare) und kommt nur auf deinen eigenen Geräten wieder an. Der Vermittler kann ihn nicht lesen. Es gehen Name, Einstellungen, Einschränkungen, Wochenplan, Verlauf, Befinden und eigene Übungen mit. Gerätesachen wie Töne, Lautstärke, Startbild oder Erinnerungen bleiben auf jedem Gerät, wie es ist.</p>'
-    + '<p><small>Eine gelöschte Einheit bleibt gelöscht, auch wenn das andere Gerät sie noch hat.</small></p>'));
+  h += ab('Was wohin geht') + karte(text('<p>Ist der Abgleich eingeschaltet, geht dein Stand an Firebase (Google) in dem Projekt, das in dieser Kopie der App eingetragen ist. Der Betreiber dieses Projekts kann ihn dort einsehen. Schon die Anmeldung hinterlegt deine E-Mail-Adresse in diesem Projekt, auch wenn das Konto nicht freigeschaltet ist. Es gehen Name, Einstellungen, Einschränkungen, Wochenplan, Verlauf, Befinden und eigene Übungen mit. Gerätesachen wie Töne, Lautstärke, Startbild oder Erinnerungen bleiben auf jedem Gerät, wie es ist.</p>'
+    + '<p><small>Jedes Google-Konto sieht nur seinen eigenen Stand, und nur freigeschaltete Konten bekommen überhaupt etwas. Eine gelöschte Einheit bleibt gelöscht, auch wenn das andere Gerät sie noch hat.</small></p>'))
+    + zeile('firebase', 'daten', 'Eigenes Firebase einrichten', 'Für alle, die den Sync mit ihrem eigenen Firebase betreiben');
   return ['Geräte-Abgleich', 'Zwischen deinen Geräten', h];
+}
+// Anleitung: eigenes Firebase einrichten (für Schritt-für-Schritt-Hilfe)
+// Regeln zum Kopieren in der Anleitung (gleicher Text wie firebase-regeln-vorlage.txt; prüft Scripts/test_abgleich.mjs)
+const FIREBASE_REGELN = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // Nur diese Google-Konten dürfen CAVEfit-Daten lesen und schreiben.\n    // Ersetze DEINE-ADRESSE@gmail.com durch die Google-Adresse, mit der du dich anmeldest.\n    // Mehrere Konten: Komma zwischen die Adressen in die Liste schreiben.\n    function erlaubt() {\n      return request.auth != null\n        && request.auth.token.email_verified == true\n        && request.auth.token.email in [\n          'DEINE-ADRESSE@gmail.com'\n        ];\n    }\n    // Jedes Konto kommt nur an seinen eigenen Stand (nutzer/{Konto-Kennung})\n    match /nutzer/{uid} {\n      allow read, write: if erlaubt() && request.auth.uid == uid;\n    }\n  }\n}";
+function firebaseSeite() {
+  const schritt = (titel, inhalt) => ab(titel) + karte(text('<p>' + inhalt + '</p>'));
+  return ['Eigenes Firebase einrichten', 'Schritt für Schritt', [
+    schritt('Was du brauchst', 'Ein Google-Konto und etwa eine halbe Stunde. Der kostenlose Firebase-Tarif reicht für den Abgleich. Du musst kein Programmierer sein, aber an einem Computer geht es leichter. Die Menünamen bei GitHub und Google ändern sich gelegentlich.'),
+    schritt('1. Eigene Kopie der App', 'Öffne github.com/dieterstolpmann/cavefit (dafür brauchst du ein kostenloses GitHub-Konto) und lege mit „Fork“ eine eigene Kopie an. Schalte unter „Settings“, „Pages“ die Seitenausgabe ein (Quelle: Branch „main“). Deine App ist danach unter deiner Adresse „NAME.github.io/cavefit/“ erreichbar.'),
+    schritt('2. Firebase-Projekt anlegen', 'Öffne die Firebase-Konsole (console.firebase.google.com) und lege mit „Projekt erstellen“ ein neues Projekt an, zum Beispiel „meine-cavefit“. Google Analytics kannst du abschalten. Der Standard-Tarif „Spark“ ist kostenlos, verknüpfe das Projekt nicht mit einem Rechnungskonto.'),
+    schritt('3. Anmeldung mit Google einschalten', 'In der linken Leiste „Authentication“ öffnen (unter „Sicherheit“, oder oben mit „Nach Produkten suchen“) und starten. Im Reiter „Anmeldemethode“ „Google“ wählen und aktivieren. Als Support-E-Mail deine eigene Adresse wählen. Danach im Reiter „Einstellungen“ unter „Autorisierte Domains“ mit „Domain hinzufügen“ deine Adresse „NAME.github.io“ eintragen.'),
+    schritt('4. Datenbank anlegen', 'In der linken Leiste „Datenbanken und Speicher“, dann „Firestore“ öffnen und die Datenbank anlegen. Wähle einen Standort in Europa (zum Beispiel „eur3“). Den Standort kannst du später nicht mehr ändern. Den Modus „Produktionsmodus“ wählen, die Regeln ersetzt du im nächsten Schritt.'),
+    schritt('5. Regeln einfügen', 'Auf derselben Seite im Reiter „Regeln“ den bisherigen Text löschen und den Inhalt der Datei „firebase-regeln-vorlage.txt“ aus deiner Kopie einfügen. Dort die Adresse „DEINE-ADRESSE@gmail.com“ durch die Google-Adresse ersetzen, mit der du dich anmeldest. Danach „Veröffentlichen“ tippen.'),
+    ab('Regeln zum Kopieren (Schritt 5)') + karte(text('<pre class="regeln" style="white-space:pre-wrap;overflow-x:auto;font-size:.85em">' + abgEsc(FIREBASE_REGELN) + '</pre>')),
+    schritt('6. Web-App registrieren', 'Im Projekt links auf „Einstellungen“ (Zahnrad), „Projekteinstellungen“. Unten im Abschnitt zu deinen Apps auf das Web-Symbol tippen (das Zeichen mit den spitzen Klammern). Einen Namen vergeben, „Firebase Hosting“ nicht nötig. Danach zeigt Firebase einen Block mit „const firebaseConfig = { … }“. Diese Werte brauchst du im nächsten Schritt.'),
+    schritt('7. Werte in deine Kopie eintragen', 'In deiner Kopie öffnest du die Datei „js/firebase-config.js“ und trägst die Werte aus Schritt 6 ein (apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId). Die „webClientId“ lässt du leer oder entfernst sie. Die Werte sind nicht geheim: Geschützt sind deine Daten durch die Google-Anmeldung und die Regeln.'),
+    schritt('8. Testen', 'Lade deine App neu, öffne „Daten und Info“, „Geräte-Abgleich“, tippe auf „Sync einrichten“ und melde dich mit deinem Google-Konto an. Die Vorschau zeigt, was zusammengeführt wird. Danach „Einschalten“.'),
+    schritt('Hinweise', 'Die Android-App zeigt fest auf die Seite und das Projekt der ursprünglichen App. Mit einer eigenen Kopie nutzt du die Web-App im Browser (oder baust dir selbst eine App). Beim Aktualisieren deiner Kopie („Sync fork“ auf GitHub) bleibt deine Datei „js/firebase-config.js“ erhalten, wenn du sie nicht überschreibst.')
+  ].join('')];
 }
 // Testmodus: Kopie der Daten zum Ausprobieren (Schalter in js/testmodus.js)
 function testKarte() {
@@ -580,8 +612,7 @@ function hilfeSeite() {
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt. Bei Übungen mit Seitenwechsel folgt zwischen beiden Seiten eine Pause „Seite wechseln“ mit Countdown (Einstellung im Menü, Standard 5 Sekunden, auch aus). Die Zeit zählt nicht zur Übungszeit.'],
     ['Etwas eintragen', 'Unter „Etwas gemacht? Eintragen“ auf „Heute“ hältst du alles Spontane fest: Gartenarbeit, Schwimmen, Tanzen, eine Tour ohne gestartete Uhr oder eine einzelne Übung zwischendurch. Erst antippen, was es war, dann die Minuten.'],
     ['Fortschritt', 'Der Kalender zeigt, an welchen Tagen du in Bewegung warst. Tippe einen Tag oder einen Eintrag an, um ihn anzusehen oder zu löschen. Darunter stehen Meilensteine, Bestwerte und deine Wochen.'],
-    ['Geräte-Abgleich und Alles löschen', 'Im Menü unter „Daten und Info“ richtest du den Geräte-Abgleich ein: Ein Gerät legt ihn an, die anderen koppeln sich mit dem Code „Mein zweites Gerät“. Für eine andere Person gibt es einen eigenen Code ohne dein Profil. Gelöschte Einheiten kommen nicht zurück. „Alles löschen“ steht unten unter „Daten sichern und laden“: Es setzt CAVEfit auf diesem Gerät zurück, nach einer Sicherung und einer zweiten Nachfrage. Mit „Auch die Kopie im Netz löschen“ werden auch die anderen Geräte abgekoppelt.'],
-    ['Android-App', 'Für Android gibt es CAVEfit auch als App (Menü, „Android-App installieren“). Sie kann an Trainingstage erinnern und Touren auch bei gesperrtem Handy aufzeichnen. Deine Daten ziehst du mit „Daten sichern und laden“ um.'],
+    ['Geräte-Abgleich und Alles löschen', 'Unter „Daten und Info“ richtest du den Geräte-Abgleich ein. Er läuft über Firebase, einen Dienst von Google, und braucht ein Google-Konto. Ohne Abgleich brauchst du kein Konto und es geht nichts ins Netz. Beim Einschalten zeigt die App zuerst eine Vorschau, dann wird zusammengeführt. Gelöschte Einheiten kommen nicht zurück. „Alles löschen“ steht unten unter „Daten sichern und laden“: Es setzt CAVEfit auf diesem Gerät zurück, nach einer Sicherung und einer zweiten Nachfrage. Mit „Auch die Kopie im Netz löschen“ werden auch die anderen Geräte abgekoppelt. Wer seine eigene Firebase-Datenbank betreiben will, findet die Anleitung unter „Eigenes Firebase einrichten“.'],    ['Android-App', 'Für Android gibt es CAVEfit auch als App (Menü, „Android-App installieren“). Sie kann an Trainingstage erinnern und Touren auch bei gesperrtem Handy aufzeichnen. Deine Daten ziehst du mit „Daten sichern und laden“ um.'],
     ['Aktivität', 'Unter „Aktivität“ startest du einen Spaziergang, eine Wanderung oder eine Radtour (Fahrrad oder E-Bike) mit einer Zielzeit. Beim Beenden trägst du ein, wie lange und wie weit es war, die Zeit ist schon ausgefüllt. Du kannst auch nachträglich eintragen. Eine Tour zählt für den Tag wie eine Einheit.'],
     ['Weg aufzeichnen', 'Mit „Starten und Weg aufzeichnen“ misst die App Strecke und Weg. '
       + (huelleDa() ? 'Du kannst das Handy dabei sperren und einstecken; die Benachrichtigung zeigt, dass aufgezeichnet wird.'
@@ -597,10 +628,10 @@ function hilfeSeite() {
     ['Haken und Woche', 'Nach einer Einheit bekommt der Tag einen Haken. Danach fragt die App kurz, wie es dir geht und ob die Einheit zu leicht oder zu schwer war. Verpasste Tage werden nicht angemahnt.'],
     ['Name und Statistik', 'Dein Name steht nur auf diesem Gerät und lässt sich im Menü ändern oder löschen. Die Statistik setzt du unter „Fortschritt“ zurück. Der alte Stand bleibt aufbewahrt und lässt sich wiederherstellen.'],
     ['Aufs Handy legen', 'Android: im Browser-Menü „App installieren“. iPhone: in Safari „Teilen“, dann „Zum Home-Bildschirm“.'],
-    ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
+    ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']]) + zeile('firebase', 'daten', 'Eigenes Firebase einrichten', 'Anleitung für den Sync mit eigenem Firebase')];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.20.0</b></p><ul><li>Neu im Menü unter „Daten und Info“: Geräte-Abgleich. Dein Stand (Einstellungen, Verlauf, Wochenplan, Übungen, Befinden) kann zwischen deinen Geräten geteilt werden. Standardmäßig ist er aus.</li><li>Ein Gerät richtet den Abgleich ein, die anderen koppeln sich mit einem Code. Für eine andere Person gibt es einen eigenen Code ohne dein Profil.</li><li>Gelöschte Einheiten kommen nicht zurück.</li><li>Unten auf „Daten sichern und laden“: „Alles löschen“. Es setzt CAVEfit auf diesem Gerät zurück (wie beim ersten Start), nach Sicherung und zweiter Nachfrage. Gespeicherte Sicherungsdateien bleiben erhalten.</li><li>Übungen mit Seitenwechsel: Zwischen den Seiten gibt es eine Pause „Seite wechseln“ (Einstellung „Seite wechseln“ im Menü, Standard 5 Sekunden, auch 0 für das alte Verhalten).</li><li>Neu unter „Daten und Info“: Testmodus. Er legt eine Kopie deiner Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt, und der Geräte-Abgleich ruht. Oben steht dann ein Hinweis „Testmodus“, mit „Beenden“ und „Kopie neu anlegen“.</li><li>Android-App: Unten steht die Version der Seite und die Version der App („App 1.0“).</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.21.0</b></p><ul><li>Geräte-Abgleich jetzt über Firebase (Google-Anmeldung) statt über den Vermittler. Ohne Abgleich brauchst du nichts: kein Konto, kein Code.</li><li>Beim Einschalten zeigt die App vorher eine Vorschau. Deine bisherigen Daten gehen mit und werden zusammengeführt.</li><li>Neu in der Hilfe (und beim Geräte-Abgleich): „Eigenes Firebase einrichten“, für alle, die den Abgleich mit ihrem eigenen Firebase betreiben.</li><li>Für die Anmeldung in der Android-App brauchst du die App-Version 1.1.</li></ul>' + '<p><b>Version 0.20.0</b></p><ul><li>Neu im Menü unter „Daten und Info“: Geräte-Abgleich. Dein Stand (Einstellungen, Verlauf, Wochenplan, Übungen, Befinden) kann zwischen deinen Geräten geteilt werden. Standardmäßig ist er aus.</li><li>Ein Gerät richtet den Abgleich ein, die anderen koppeln sich mit einem Code. Für eine andere Person gibt es einen eigenen Code ohne dein Profil.</li><li>Gelöschte Einheiten kommen nicht zurück.</li><li>Unten auf „Daten sichern und laden“: „Alles löschen“. Es setzt CAVEfit auf diesem Gerät zurück (wie beim ersten Start), nach Sicherung und zweiter Nachfrage. Gespeicherte Sicherungsdateien bleiben erhalten.</li><li>Übungen mit Seitenwechsel: Zwischen den Seiten gibt es eine Pause „Seite wechseln“ (Einstellung „Seite wechseln“ im Menü, Standard 5 Sekunden, auch 0 für das alte Verhalten).</li><li>Neu unter „Daten und Info“: Testmodus. Er legt eine Kopie deiner Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt, und der Geräte-Abgleich ruht. Oben steht dann ein Hinweis „Testmodus“, mit „Beenden“ und „Kopie neu anlegen“.</li><li>Android-App: Unten steht die Version der Seite und die Version der App („App 1.0“).</li></ul>'
     + '<p><b>Version 0.19.3</b></p><ul><li>Die Schrift hat jetzt die Farbe der jeweiligen Phase: in der „Abfolge“ einer Übung, beim Anpassen (Zahnrad) und in den Einstellungen bei Vorbereitung, Pause und Erholung.</li><li>Android-App: Gibt es eine neue Fassung, sagt die App es auf „Heute“.</li></ul>'
     + '<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
     + '<p><b>Version 0.19.1</b></p><ul><li>„Fortschritt“: Der Wochenschnitt zählt nur die Wochen, seit du die App nutzt.</li></ul>'
@@ -641,8 +672,8 @@ function quellenSeite() {
     ['Übungsbilder', 'Die Bilder im Holzschnitt-Stil wurden mit Google Gemini erstellt. Sie stehen nicht unter der MIT-Lizenz des Quelltextes.'],
     ['Videos', 'Die Videos und ihre Vorschaubilder gehören den jeweiligen Kanälen auf YouTube. Sie werden nicht in der App gespeichert und nicht fachlich geprüft.'],
     ['Symbole', 'Die Linien-Symbole sind selbst gezeichnet. App-Bild: wie die Bilder oben, mit Google Gemini erstellt.'],
-    ['Technik', 'Reine Web-App ohne fremde Bibliotheken. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
-    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Nur wenn du den Geräte-Abgleich einschaltest, gehen sie verschlüsselt an einen Vermittler (Cloudflare) und kommen nur auf deinen eigenen Geräten wieder an. Ausnahme Videos: Sobald dir Videos angezeigt werden (auf „Heute“ oder auf der Videoseite), kommen die Vorschaubilder von YouTube, also von Google. Beim Öffnen eines Videos und beim Hinzufügen eines eigenen Links wird YouTube ebenfalls gefragt.']])];
+    ['Technik', 'Web-App. Die einzige fremde Bibliothek ist das Firebase JavaScript SDK von Google (Apache-2.0). Es wird nur für den Geräte-Abgleich geladen, siehe THIRD-PARTY-NOTICES.txt. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
+    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Nur wenn du den Geräte-Abgleich einschaltest, gehen sie an Firebase (Google) in dem Projekt, das in dieser Kopie der App eingetragen ist, und kommen nur auf deinen eigenen Geräten wieder an. Ohne Abgleich gibt es kein Konto. Ausnahme Videos: Sobald dir Videos angezeigt werden (auf „Heute“ oder auf der Videoseite), kommen die Vorschaubilder von YouTube, also von Google. Beim Öffnen eines Videos und beim Hinzufügen eines eigenen Links wird YouTube ebenfalls gefragt.']])];
 }
 function ueberSeite() {
   return ['Über die App', 'CAVEfit ' + MARKE.version, karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Version ' + MARKE.version + '</small></span></div>'
