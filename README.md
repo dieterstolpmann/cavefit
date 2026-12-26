@@ -2,7 +2,7 @@
 
 **Fitness zu Hause**: sanfte Einheiten mit Timer und Zähler, ohne Studio und fast ohne Geräte. Eine Web-App der CAVE-Familie.
 
-Entwicklungsversion (0.21.0). Nur Deutsch.
+Entwicklungsversion (0.21.1). Nur Deutsch.
 
 - **Heute**: „Los geht’s“ startet den Plan des Tages oder die Standardeinheit zur eingestellten Dauer (5, 10, 15 oder 20 Minuten). Aufwärmen und Ausklingen sind einstellbar.
 - **Übungen**: alle Übungen mit Erklärung und „Darauf achten“, eigene Übungen, fertige Programme mit fester Dauer, Dehnen.

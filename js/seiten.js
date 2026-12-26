@@ -492,7 +492,7 @@ const abgleichFehler = {
   kaputt: 'Die gespeicherten Daten auf diesem Gerät sind beschädigt. Der Abgleich bleibt aus, damit nichts überschrieben wird.',
   geloescht: 'Die Kopie im Netz wurde auf einem anderen Gerät gelöscht oder neu angelegt. Der Abgleich ist hier ausgeschaltet, deine Daten bleiben.',
   anmeldung: 'Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.',
-  appNeu: 'Für die Anmeldung in der Android-App brauchst du die neue App-Version. Bitte installiere sie (Menü, „Daten und Info“, „Android-App“).',
+  appNeu: 'Für die Anmeldung in der Android-App brauchst du die neue App-Version. Bitte installiere sie (Menü, „Deine Android-App“).',
   vorschau: 'Bitte zuerst anmelden und die Vorschau ansehen, dann einschalten.',
   alt: 'Die alte Kopplung über den Vermittler gibt es nicht mehr. Deine Daten auf diesem Gerät sind geblieben. Richte den Abgleich neu ein.'
 };
