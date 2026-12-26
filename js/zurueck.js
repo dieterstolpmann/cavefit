@@ -3,7 +3,7 @@
 function zurueckTiefe() {
   const unter = !HAUPT.includes(ort.seite);
   const haupt = unter ? (stapel[0] || { seite: 'heute' }).seite : ort.seite;
-  return (document.querySelector('dialog[open]') ? 1 : 0) + (lauf ? 1 : 0)
+  return (document.querySelector('dialog[open]') ? 1 : 0) + (lauf ? 1 : 0) + (tourSchirmEl ? 1 : 0)
     + (unter ? Math.max(1, stapel.length) : 0) + (haupt !== 'heute' ? 1 : 0);
 }
 const verlaufStand = () => (history.state && history.state.n) || 0;
@@ -13,6 +13,7 @@ function zurueckMerken() {
 function einenSchrittZurueck() {
   const dialog = document.querySelector('dialog[open]');
   if (dialog) return dialog.close();
+  if (tourSchirmEl) return tourSchirmZu(); // die Aufzeichnung läuft weiter
   if (lauf && lauf.pruefen) { ablaufStoppen(); return zeichne(); }
   if (lauf) {
     const frage = lauf.fertig ? 'Ohne Speichern schließen?' : 'Einheit abbrechen? Nichts wird gespeichert.';

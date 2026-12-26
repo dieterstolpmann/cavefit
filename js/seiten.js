@@ -10,7 +10,8 @@ const EIGENE_SYM = {
   zu: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   kreis: '<circle cx="12" cy="12" r="9"/>',
-  video: '<path d="M3 6h18v12H3zM10 9l5 3-5 3z"/>'
+  video: '<path d="M3 6h18v12H3zM10 9l5 3-5 3z"/>',
+  aktiv: '<circle cx="14" cy="4.5" r="2"/><path d="M8 12l2-4 3-1 2 4 3 1.5M13 7l-2 7 3 3 1 4M11 14l-4 7"/>'
 };
 function svgZeichen(pfad, g) {
   const n = g || 22;
@@ -228,6 +229,7 @@ function heuteSeite() {
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
     ab('Befinden') + karte('<div class="mitx">' + zeile('befinden', 'herz', 'Wie geht’s dir heute?', (info.length ? info.join(' · ') + stand : 'Muskelkater oder Schmerzen angeben'))
       + '<button type="button" class="chip-gut" data-a="alles-gut">Alles gut</button></div>')
+    + tourHinweis()
     + folgeWahlLeiste()
     + ziel
     + hero
@@ -402,7 +404,7 @@ function verlaufSeite() {
   }).join('');
   const st = stimmungZaehlen();
   const letzte = S().verlauf.slice(-5).reverse().map(e => '<div class="zeile">' + sym('verlauf') + '<span class="m"><b>' + deutschDatum(e.datum) + ' · ' + sauber(e.einheit)
-    + '</b><small>' + Math.max(1, Math.round(e.sekunden / 60)) + ' Min' + (e.stimmung ? ' · ' + { frisch: 'Frisch', gut: 'Gut', muede: 'Müde' }[e.stimmung] : '') + '</small></span></div>').join('');
+    + '</b><small>' + Math.max(1, Math.round(e.sekunden / 60)) + ' Min' + (e.tour && e.tour.km ? ' · ' + kmText(e.tour.km) : '') + (e.stimmung ? ' · ' + { frisch: 'Frisch', gut: 'Gut', muede: 'Müde' }[e.stimmung] : '') + '</small></span></div>').join('');
   return ['Fortschritt', 'Statistik und Entwicklung',
     meldung + kacheln
     + ab('Bewegung in Minuten') + karte(diagramm('Diese Woche', woche, WKURZ, 'Min') + diagramm('Letzte 8 Wochen', acht, namen8, 'Min', '−1 ist die Vorwoche'))
@@ -499,6 +501,8 @@ function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
     ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute oder dauerhaft weg (5 Sekunden lang mit ↻ rückgängig); auf der Seite einer Übung kannst du über das Zahnrad neben „Abfolge“ eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; dort lassen sie sich auch durch Ziehen umsortieren (am Handy kurz halten). Die Reihenfolge der Übungen änderst du auf der Seite der Sequenz durch Ziehen an ≡. Unter „Alle Übungen“ kommst du in einer Übung durch Wischen nach links oder rechts (am PC mit den Pfeiltasten) zur nächsten oder vorherigen. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
+    ['Aktivität', 'Unter „Aktivität“ startest du einen Spaziergang, eine Wanderung oder eine Radtour (Fahrrad oder E-Bike) mit einer Zielzeit. Beim Beenden trägst du ein, wie lange und wie weit es war, die Zeit ist schon ausgefüllt. Du kannst auch nachträglich eintragen. Eine Tour zählt für den Tag wie eine Einheit.'],
+    ['Weg aufzeichnen', 'Mit „Starten und Weg aufzeichnen“ misst die App Strecke und Weg. Das geht nur, solange die App vorne offen und der Bildschirm an ist: Dunkle ihn ab, steck das Handy ein und bedien nichts. Lange drücken holt die Knöpfe. Sperrst du das Handy oder wechselst die App, fehlt das Stück. Der Standort bleibt auf diesem Gerät, es wird keine Karte geladen. Die Weglinie steht nicht in der Sicherungsdatei.'],
     ['Videos', 'Wähle auf „Heute“ oben „YouTube“: Die App schlägt ein Video vor, jeden Tag ein anderes. Unter „Videos zum Mitmachen“ suchst du selbst eines aus, blendest mit × aus, was dir nicht gefällt, und fügst eigene per Link hinzu. Wenn du danach in die App zurückkommst, fragt sie, ob du mitgemacht hast; bei Ja zählt der Tag. Das geht auch später mit „Geschafft, für heute eintragen“. Die Videos sind nicht fachlich geprüft, und die Hinweise „lieber vorsichtig“ können unvollständig sein.'],
     ['PC und Tablet', 'Während der Übung wird alles groß. Leertaste: anhalten und weiter. Eingabetaste: eine Wiederholung zählen. Stehst du weiter weg, stell im Menü „Wiederholungen zählen“ auf „Takt“ und schalte „Ansagen“ ein (die Töne müssen an sein).'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
@@ -512,7 +516,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.17.0</b></p><ul><li>Bei Übungen mit Seitenwechsel dreht sich das Bild auf der zweiten Seite um.</li><li>In der Satzpause bleibt der Name der Übung stehen.</li><li>Eigene Liste auf „Heute“ gewählt: Über das Zahnrad bearbeitest oder löschst du sie.</li><li>Neu in den Einstellungen: YouTube-Videos ganz ausblenden.</li><li>Nach einem YouTube-Video fragt die App, ob du mitgemacht hast, und zählt den Tag.</li><li>„Heute“: Datum direkt hinter der Überschrift, die Hilfe findest du im Menü.</li><li>Jede Änderung wird oben kurz gemeldet und lässt sich mit „Rückgängig“ zurücknehmen.</li><li>Nach der Einheit: Übungsnamen über die ganze Breite, mit × lässt du eine Übung künftig weg (5 Sekunden lang zurücknehmbar).</li><li>Atemübungen: Einatmen ist blau und der Kreis wächst, Ausatmen orange und er wird kleiner.</li><li>Neu im Menü unter „Daten und Info“: „Debug“ zum Durchklicken aller Übungen.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.18.0</b></p><ul><li>Neuer Hauptpunkt „Aktivität“: Spaziergang, Wanderung und Radtour (Fahrrad oder E-Bike) mit Zielzeit starten und beim Beenden eintragen, wie lange und wie weit.</li><li>Auf Wunsch zeichnet die App den Weg auf, solange sie offen und der Bildschirm an ist. Für die Tasche gibt es einen abgedunkelten Bildschirm.</li><li>Nach einer längeren oder anstrengenden Tour schont die App am nächsten Tag die Beine.</li></ul>'
+    + '<p><b>Version 0.17.0</b></p><ul><li>Bei Übungen mit Seitenwechsel dreht sich das Bild auf der zweiten Seite um.</li><li>In der Satzpause bleibt der Name der Übung stehen.</li><li>Eigene Liste auf „Heute“ gewählt: Über das Zahnrad bearbeitest oder löschst du sie.</li><li>Neu in den Einstellungen: YouTube-Videos ganz ausblenden.</li><li>Nach einem YouTube-Video fragt die App, ob du mitgemacht hast, und zählt den Tag.</li><li>„Heute“: Datum direkt hinter der Überschrift, die Hilfe findest du im Menü.</li><li>Jede Änderung wird oben kurz gemeldet und lässt sich mit „Rückgängig“ zurücknehmen.</li><li>Nach der Einheit: Übungsnamen über die ganze Breite, mit × lässt du eine Übung künftig weg (5 Sekunden lang zurücknehmbar).</li><li>Atemübungen: Einatmen ist blau und der Kreis wächst, Ausatmen orange und er wird kleiner.</li><li>Neu im Menü unter „Daten und Info“: „Debug“ zum Durchklicken aller Übungen.</li></ul>'
     + '<p><b>Version 0.16.0</b></p><ul><li>Auswahl auf „Heute“: höchstens zwei Zeilen, danach seitlich schieben.</li><li>Standard ist grün, YouTube rot und steht immer direkt daneben.</li><li>Eigene Listen lassen sich dort durch Ziehen umsortieren (am Handy kurz halten).</li><li>In der Pause passt das Bild zur Haltung (stehen, sitzen, knien oder liegen) und ist etwas blasser.</li></ul>'
     + '<p><b>Version 0.15.0</b></p><ul><li>Videos zum Mitmachen auf YouTube, mit Vorschaubild, Kanal und Länge.</li><li>Auf „Heute“ kannst du „YouTube“ statt des Standards wählen und das Video danach eintragen.</li><li>Videos ausblenden, zurückholen und eigene per Link hinzufügen.</li><li>Unter „Alle Übungen“: In einer Übung nach links oder rechts wischen, um zur nächsten oder vorherigen zu kommen.</li></ul>'
     + '<p><b>Version 0.14.0</b></p><ul><li>Am PC und auf dem Tablet ist die laufende Übung groß dargestellt, aus zwei bis drei Metern lesbar.</li><li>Neu im Menü: „Ansagen“ sagt die nächste Übung, Pause und Seitenwechsel an.</li><li>Am PC: Leertaste hält an und macht weiter, die Eingabetaste zählt.</li><li>Die Versionsnummer steht jetzt am Ende der Fußzeile.</li></ul>'

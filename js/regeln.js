@@ -233,10 +233,11 @@ function streuzahl(text) { let h = 2166136261; for (const c of text) h = Math.im
 // Körperstellen, die gestern (oder vorgestern) trainiert wurden: dort ist Erholung nötig
 function muedeZonen() {
   const heute = heuteISO(), frueher = S().verlauf.filter(e => e.datum < heute);
-  const letzterTag = frueher.reduce((a, e) => (e.datum > a ? e.datum : a), '');
+  const zonen = e => (e.tour ? tourZonen(e) : e.uebungen.flatMap(u => zonenVon(u.id)));
+  const letzterTag = frueher.reduce((a, e) => (e.datum > a && zonen(e).length ? e.datum : a), '');
   const muede = new Set();
   if (letzterTag >= tagVersetzt(heute, -2)) {
-    frueher.filter(e => e.datum === letzterTag).forEach(e => e.uebungen.forEach(u => zonenVon(u.id).forEach(z => muede.add(z))));
+    frueher.filter(e => e.datum === letzterTag).forEach(e => zonen(e).forEach(z => muede.add(z)));
   }
   return muede;
 }

@@ -326,3 +326,29 @@ dialog.videofrage .wahl { margin-bottom:1rem; }
 .wahlchips button.standard.an { background:#2b6a3a; border-color:#2b6a3a; color:#fff; }
 .wahlchips button.youtube.an { background:#b3261e; border-color:#b3261e; color:#fff; }
 .wahlchips button.zieht { opacity:.8; box-shadow:0 4px 12px rgba(0,0,0,.35); cursor:grabbing; }
+
+/* Aktivität draußen */
+.leiste button { font-size:.68rem; }
+.tour-rad { margin-top:.4rem; }
+.breit > .gross { margin-top:.6rem; }
+.breit .k img, .breit .k .ohne { width:56px; height:56px; border-radius:12px; }
+.tour-laeuft img.muster, .tour-laeuft .muster.ohne { width:min(36vw,140px); }
+.tourzahl { display:flex; justify-content:center; gap:1.6rem; }
+.tourzahl b { font-size:2.4rem; line-height:1.2; color:var(--text); font-variant-numeric:tabular-nums; }
+.wegbild { display:block; width:100%; max-width:22rem; height:auto; margin:.5rem auto; background:var(--grund); border:1px solid var(--linie); border-radius:10px; }
+.wegbild .linie, .wegbild .luecke { fill:none; stroke:var(--akzent); stroke-width:3.5; stroke-linejoin:round; stroke-linecap:round; }
+.wegbild .luecke { stroke-dasharray:2 7; stroke-width:2.5; }
+.wegbild .start { fill:#2b6a3a; }
+.wegbild .ende { fill:#b3261e; }
+dialog.tourform { max-height:90vh; overflow-y:auto; }
+dialog.tourform p { margin:.8rem 0 .2rem; font-weight:600; }
+dialog.tourform label[hidden] { display:none; }
+dialog.tourform .gross { margin-top:1rem; }
+.tourschirm { position:fixed; inset:0; z-index:40; background:#000; color:#9c9c9c; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6rem; padding:1rem; text-align:center; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.tourschirm p { margin:0; }
+.tourschirm b { font-size:clamp(3rem,18vw,6rem); line-height:1.1; color:#c4c4c4; font-variant-numeric:tabular-nums; }
+.tourschirm .art { font-size:1.2rem; font-weight:700; }
+.tourschirm .hinweis { font-size:.85rem; margin-top:1.5rem; }
+.tourschirm .knoepfe { display:grid; gap:.7rem; width:min(100%,20rem); margin-top:1rem; }
+.tourschirm .knoepfe[hidden] { display:none; }
+.tourschirm button { min-height:52px; border-radius:999px; border:1px solid #666; color:#e8e8e8; font-weight:700; }

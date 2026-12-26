@@ -46,7 +46,8 @@
     let x;
     // die Fragen beim ersten Start sind keine versehentliche Änderung
     if ((!e1.nameGefragt && e2.nameGefragt) || (!e1.belastungGefragt && e2.belastungGefragt)) return '';
-    if (neu.verlauf.length > alt.verlauf.length) return 'Einheit eingetragen';
+    // eine neue Tour zeigt ihre eigene Rückmeldung; „Rückgängig“ würde hier die Aufzeichnung verwerfen
+    if (neu.verlauf.length > alt.verlauf.length) return neu.verlauf.filter(x => x.tour).length > alt.verlauf.filter(x => x.tour).length ? '' : 'Einheit eingetragen';
     if (neu.verlauf.length < alt.verlauf.length) return 'Aus dem Verlauf genommen';
     if ((x = dazu(e1.ignoriert, e2.ignoriert)).length) return name(x[0]) + ' kommt künftig nicht mehr';
     if ((x = dazu(e2.ignoriert, e1.ignoriert)).length) return name(x[0]) + ' wird wieder verwendet';
@@ -62,6 +63,8 @@
       const a = (alt.folgen || []).map(f => f.id), b = (neu.folgen || []).map(f => f.id);
       return b.length > a.length ? 'Sequenz angelegt' : b.length < a.length ? 'Sequenz gelöscht' : a.join() !== b.join() ? 'Reihenfolge der Sequenzen geändert' : 'Sequenz geändert';
     }
+    if (anders('verlauf')) return 'Eintrag geändert';
+    if (anders('tour')) return 'Vorgabe geändert';
     if (anders('plan')) return 'Wochenplan geändert';
     if (anders('befinden')) return 'Befinden geändert';
     if (anders('einmal')) return 'Dauer für heute geändert';

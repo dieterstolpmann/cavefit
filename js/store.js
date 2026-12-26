@@ -38,6 +38,7 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
     videoEigene: [], // selbst hinzugefügte Videos: { id, g, titel, kanal, min, am }
     videoTag: null, // zuletzt geöffnetes Video: { datum, id }
     stufen: {},     // Übungs-id: 0 leicht, 1 normal, 2 schwer
+    tour: { ziel: {}, rad: 'bio' }, // Aktivität: Zielminuten je Art, Fahrrad oder E-Bike
     werteSnap: null // Stand vor „Alle Werte auf Standard“ (zum Rückgängigmachen): { anpassung, stufen, einmal, einst }
   });
   let daten = vorgabe();

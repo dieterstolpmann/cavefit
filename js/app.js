@@ -1,13 +1,13 @@
 // Start und Steuerung: Seiten wechseln, Ereignisse verteilen, Sicherung laden und speichern, Bilder mit Ersatz.
 const SEITEN = {
-  folge: folgeSeite, videos: videosSeite,
+  folge: folgeSeite, videos: videosSeite, aktiv: aktivSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
   plan: planSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
   hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
 };
-const HAUPT = ['heute', 'uebungen', 'verlauf', 'menue'];
-const NAMEN = { heute: 'Heute', uebungen: 'Übungen', verlauf: 'Fortschritt', menue: 'Menü' };
-const SYMBOLE = { heute: 'heute', uebungen: 'uebungen', verlauf: 'verlauf', menue: 'menue' };
+const HAUPT = ['heute', 'uebungen', 'aktiv', 'verlauf', 'menue'];
+const NAMEN = { heute: 'Heute', uebungen: 'Übungen', aktiv: 'Aktivität', verlauf: 'Fortschritt', menue: 'Menü' };
+const SYMBOLE = { heute: 'heute', uebungen: 'uebungen', aktiv: 'aktiv', verlauf: 'verlauf', menue: 'menue' };
 let ort = { seite: 'heute', arg: undefined };
 let stapel = [];
 let planTag = heuteTagIndex();
@@ -442,10 +442,18 @@ function datenPruefen(text) {
   const bekannt = id => UEBUNGEN.some(u => u.id === id) || eigene.some(x => x.id === id);
   if (Array.isArray(e.ignoriert)) einst.ignoriert = e.ignoriert.filter(bekannt);
 
+  const tourPruefen = t => (!t || !Object.keys(TOUREN).includes(t.art) ? undefined : {
+    art: t.art, rad: t.art === 'rad' ? (t.rad === 'e' ? 'e' : 'bio') : undefined,
+    km: zahl(t.km, 0, 1000) ? t.km : undefined, hm: zahl(t.hm, 0, 10000) ? Math.round(t.hm) : undefined,
+    stuetze: Object.keys(STUETZE).includes(t.stuetze) ? t.stuetze : undefined,
+    anstrengung: Object.keys(ANSTRENGUNG).includes(t.anstrengung) ? t.anstrengung : undefined,
+    notiz: typeof t.notiz === 'string' ? t.notiz.slice(0, 200) : undefined,
+    ziel: zahl(t.ziel, 1, 1440) ? Math.round(t.ziel) : undefined });
   const verlaufPruefen = liste => verlaufKennungen((Array.isArray(liste) ? liste : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum) && zahl(x.sekunden, 0, 86400))
     .map(x => ({ id: typeof x.id === 'string' && x.id.length <= 200 ? x.id : undefined, datum: x.datum, einheit: String(x.einheit || '').slice(0, 80), sekunden: Math.round(x.sekunden),
       stimmung: ['frisch', 'gut', 'muede', ''].includes(x.stimmung) ? x.stimmung : '',
       urteil: ['leicht', 'passt', 'schwer', ''].includes(x.urteil) ? x.urteil : '',
+      tour: tourPruefen(x.tour),
       uebungen: (Array.isArray(x.uebungen) ? x.uebungen : []).filter(u => u && bekannt(u.id) && zahl(u.wert, 0, 100000))
         .map(u => ({ id: u.id, wert: Math.round(u.wert), einh: u.einh === 'z' || u.einh === 's' ? u.einh : undefined })) })));
   const verlauf = verlaufPruefen(d.verlauf);
@@ -515,7 +523,9 @@ function datenPruefen(text) {
   const videoWeg = Array.isArray(d.videoWeg) ? d.videoWeg.filter(x => x && videoKennung(x.id)).slice(0, 500).map(x => ({ id: x.id, aus: !!x.aus, am: zeit(x.am) })) : (S().videoWeg || []);
   const videoEigene = Array.isArray(d.videoEigene) ? d.videoEigene.filter(x => x && videoKennung(x.id) && typeof x.titel === 'string' && zahl(x.min, 1, 240)).slice(0, 200)
     .map(x => ({ id: x.id, g: [0, 1, 2].includes(x.g) ? x.g : 0, titel: x.titel.slice(0, 100), kanal: String(x.kanal || '').slice(0, 60), min: Math.round(x.min), am: zeit(x.am) })) : (S().videoEigene || []);
-  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
+  const tz = d.tour && typeof d.tour === 'object' ? d.tour : null;
+  const tour = tz ? { rad: tz.rad === 'e' ? 'e' : 'bio', ziel: Object.fromEntries(Object.entries(tz.ziel || {}).filter(([k, m]) => Object.keys(TOUREN).includes(k) && zahl(m, 5, 600))) } : tourWahl();
+  return { ok: true, daten: { tour, einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
 }
 
 // ---------- Start ----------
