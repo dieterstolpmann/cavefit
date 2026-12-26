@@ -64,7 +64,9 @@ function einzelStarten(id) {
 function plan_stellen(i, feld, richtung) {
   const x = planEintrag(planTag).liste[i];
   if (!x) return;
-  const zaehl = (ueber(x.id) || {}).art === 'zaehlen';
+  const u = ueber(x.id) || { art: 'zeit' };
+  x.wert = planWert(x); x.einheit = u.art;
+  const zaehl = u.art === 'zaehlen';
   if (feld === 'wert') x.wert = begrenzt(x.wert + richtung * (zaehl ? 1 : 5), zaehl ? 1 : 5, zaehl ? 100 : 600);
   if (feld === 'pause') x.pause = begrenzt(x.pause + richtung * 5, 0, 120);
   if (feld === 'runden') x.runden = begrenzt(x.runden + richtung, 1, 10);
@@ -86,6 +88,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (!b) return;
   const d = b.dataset;
+  // Nach der Einheit: Übungen anpassen, ignorieren, Favorit, ohne die Seite darunter neu zu zeichnen
+  if (lauf && lauf.fertig && ablaufEl().contains(b) && ['schwer', 'ignorieren', 'fav'].includes(d.a)) return nachBewerten(d);
   switch (d.a) {
     case 'gehe': return gehe(d.seite, d.arg);
     case 'zurueck': return zurueck();
@@ -121,6 +125,13 @@ document.addEventListener('click', e => {
     case 'einstellen': zahnradOffen = d.arg; return gehe('detail', d.arg);
     case 'schwer': schwieriger(d.arg, Number(d.d)); break;
     case 'werte-weg': delete S().anpassung[d.arg]; delete S().stufen[d.arg]; break;
+    case 'artwahl': artSetzen(d.feld, d.wert); break;
+    case 'zahnvar': zahnradVariante = d.wert; return zeichne();
+    case 'fav': E().favoriten = favorit(d.arg) ? E().favoriten.filter(x => x !== d.arg) : [...(E().favoriten || []), d.arg]; break;
+    case 'belastung': E().belastung = Object.assign({}, E().belastung, { [d.feld]: d.wert }); break;
+    case 'alles-gut': S().befinden = { datum: heuteISO(), werte: {} }; break;
+    case 'werte-alle': return werteAlleZuruecksetzen();
+    case 'werte-zurueck': return werteAlleZurueck();
     case 'ablauf-info': return ablaufDetails(d.arg);
     case 'halt': if (lauf && !lauf.fertig) { lauf.halt = !lauf.halt; stand(); } return;
     case 'ueberspringen': if (lauf && !lauf.fertig) naechste(false); return;
@@ -143,7 +154,14 @@ document.addEventListener('click', e => {
     case 'dehnnach': dehnNach = d.wert; return zeichne();
     case 'plantag': planTag = Number(d.wert); return zeichne();
     case 'planart': planEintrag(planTag).art = d.wert; break;
-    case 'plan-neu': { const p = planEintrag(planTag); if (p.liste.length < 4) p.liste.push({ id: ignoriert('plank') ? UEBUNGEN.find(u => !ignoriert(u.id)).id : 'plank', wert: 30, pause: E().satzpause, runden: 2 }); break; }
+    case 'plan-neu': {
+      const p = planEintrag(planTag);
+      if (p.liste.length < 4) {
+        const id = ignoriert('plank') ? UEBUNGEN.find(u => !ignoriert(u.id)).id : 'plank', u = ueber(id);
+        p.liste.push({ id, wert: vorgabe(u), einheit: u.art, pause: E().satzpause, runden: 2 });
+      }
+      break;
+    }
     case 'plan-weg': planEintrag(planTag).liste.splice(Number(d.i), 1); break;
     case 'st': plan_stellen(Number(d.i), d.feld, Number(d.d)); break;
     case 'set': if (d.feld === 'dauer') delete S().einmal; E()[d.feld] = isNaN(Number(d.wert)) || d.wert === '' ? d.wert : Number(d.wert); break;
@@ -159,7 +177,7 @@ document.addEventListener('click', e => {
     }
     case 'zone': {
       const bef = S().befinden;
-      if (bef.datum !== heuteISO()) { bef.datum = heuteISO(); bef.werte = {}; }
+      if (!bef.werte) bef.werte = {};
       if (d.wert) bef.werte[d.feld] = d.wert; else delete bef.werte[d.feld];
       break;
     }
@@ -181,9 +199,11 @@ document.addEventListener('change', e => {
   }
   if (t.matches('select[data-plan-ue]')) {
     const x = planEintrag(planTag).liste[Number(t.dataset.planUe)];
-    if (x) { x.id = t.value; x.wert = vorgabe(ueber(t.value)); }
+    if (x) { const u = ueber(t.value); x.id = t.value; x.wert = vorgabe(u); x.einheit = u.art; }
     store.sichern(); return zeichne();
   }
+  if (t.id === 'lautstaerke') { E().lautstaerke = Number(t.value); store.sichern(); klang('ende'); return zeichne(); }
+  if (t.id === 'trainingsziel') { E().trainingsziel = t.value; store.sichern(); return zeichne(); }
   if (t.id === 'videoLink') { planEintrag(planTag).video = t.value.trim(); store.sichern(); return zeichne(); }
   if (t.id === 'folgeName') {
     const f = folgeVon(t.dataset.id);
@@ -196,9 +216,12 @@ document.addEventListener('change', e => {
     return zeichne();
   }
   if (t.matches('input[data-wertfeld]')) {
-    const id = t.dataset.id, f = t.dataset.wertfeld, [min, max] = WERTFELDER[f];
+    const id = t.dataset.id, f = t.dataset.wertfeld, [min, max] = WERTFELDER[f], v = t.dataset.var;
     const a = Object.assign({}, anp(id)), zahl = Math.round(Number(t.value));
-    if (t.value === '' || !isFinite(zahl)) delete a[f]; else a[f] = begrenzt(zahl, min, max);
+    const ziel = v ? Object.assign({}, (a.v || {})[v]) : a;
+    if (t.value === '' || !isFinite(zahl)) delete ziel[f]; else ziel[f] = klemme(zahl, min, max);
+    if (v) { a.v = Object.assign({}, a.v, { [v]: ziel }); }
+    // Wert verwerfen, wenn die Übung ihre Art wechselt, passiert hier nicht; Sätze oder Wert je Variante bleiben
     (S().anpassung || (S().anpassung = {}))[id] = a;
     store.sichern(); return zeichne();
   }
@@ -265,6 +288,50 @@ function statistikWiederherstellen() {
   S().archiv = [];
   store.sichern();
   datenMeldung = n + ' Einheit' + (n === 1 ? '' : 'en') + ' wiederhergestellt. Neue Einträge seit dem Zurücksetzen sind erhalten geblieben.';
+  zeichne();
+}
+
+// Aktiv-Zeit oder Wiederholungen je Übung (im Zahnrad); gewechselt verwirft die Werte, sonst kämen 60 s als 60 Wdh.
+function artSetzen(id, art) {
+  const basis = basisArt(id);
+  if (!ART_WAHL.includes(basis) || !['zeit', 'zaehlen'].includes(art)) return;
+  const a = Object.assign({}, anp(id));
+  delete a.wert;
+  if (a.v) a.v = Object.fromEntries(Object.entries(a.v).map(([k, x]) => { const y = Object.assign({}, x); delete y.wert; return [k, y]; }));
+  const gleich = (art === 'zaehlen' && basis === 'zaehlen') || (art === 'zeit' && basis !== 'zaehlen');
+  if (gleich) delete a.art; else a.art = art;
+  (S().anpassung || (S().anpassung = {}))[id] = a;
+}
+// „Alle Werte auf Standard“: Übungswerte und Zeitvorgaben zurück, mit Rückgängig (Schnappschuss)
+const WERTE_EINST = ['dauer', 'pause', 'satzpause', 'erholung', 'maxUebungen'];
+function werteAlleZuruecksetzen() {
+  const e = E(), v = store.vorgabe().einstellungen;
+  const vorher = { anpassung: S().anpassung || {}, stufen: S().stufen || {}, einmal: S().einmal, einst: {} };
+  WERTE_EINST.forEach(k => { vorher.einst[k] = e[k]; });
+  const hat = Object.keys(vorher.anpassung).length || Object.keys(vorher.stufen).length || vorher.einmal
+    || WERTE_EINST.some(k => e[k] !== v[k]);
+  if (!hat) { datenMeldung = 'Alles steht schon auf Standard. Nichts zu tun.'; return zeichne(); }
+  if (!confirm('Alle Werte auf Standard setzen? Zurückgesetzt werden: die eigenen Werte je Übung (Sätze, Zeiten, Wiederholungen, Art), Einfacher und Schwieriger, Vorbereitung, Pause, Erholung, Dauer und Übungen je Einheit sowie die Dauer nur für heute. Bleiben: Verlauf, Plan, Sequenzen, Name, Befinden, Favoriten, Ignoriertes und Einschränkungen. Mit „Rückgängig“ kommen die bisherigen Werte zurück. Wirklich zurücksetzen?')) {
+    datenMeldung = 'Nichts wurde zurückgesetzt.';
+    return zeichne();
+  }
+  S().werteSnap = vorher;
+  S().anpassung = {}; S().stufen = {}; delete S().einmal;
+  WERTE_EINST.forEach(k => { e[k] = v[k]; });
+  store.sichern();
+  datenMeldung = 'Die Werte sind auf Standard. „Rückgängig“ holt die bisherigen zurück.';
+  zeichne();
+}
+function werteAlleZurueck() {
+  const s = S().werteSnap;
+  if (!s) return;
+  S().anpassung = s.anpassung || {};
+  S().stufen = s.stufen || {};
+  if (s.einmal) S().einmal = s.einmal; else delete S().einmal;
+  Object.assign(E(), s.einst || {});
+  S().werteSnap = null;
+  store.sichern();
+  datenMeldung = 'Die vorherigen Werte sind wieder da.';
   zeichne();
 }
 
@@ -337,6 +404,18 @@ function datenPruefen(text) {
   ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
   if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
   if (Array.isArray(e.meiden)) einst.meiden = e.meiden.filter(m => Object.keys(BESCHWERDEN).includes(m));
+  // Neue Einstellungen: fehlen sie (ältere Sicherung), bleibt, was auf diesem Gerät steht
+  if (typeof e.lautstaerke === 'number' && e.lautstaerke >= 0 && e.lautstaerke <= 100) einst.lautstaerke = Math.round(e.lautstaerke);
+  else einst.lautstaerke = S().einstellungen.lautstaerke ?? 60;
+  if (e.trainingsziel !== undefined) einst.trainingsziel = Object.keys(ZIELE).includes(e.trainingsziel) ? e.trainingsziel : 'keins';
+  else einst.trainingsziel = S().einstellungen.trainingsziel || 'keins';
+  if ([4, 5, 6, 7].includes(e.maxUebungen)) einst.maxUebungen = e.maxUebungen;
+  else einst.maxUebungen = S().einstellungen.maxUebungen || 5;
+  if (e.belastung && typeof e.belastung === 'object') {
+    Object.keys(BELASTUNG).forEach(k => { einst.belastung[k] = ['ok', 'beeintr', 'schonen'].includes(e.belastung[k]) ? e.belastung[k] : 'ok'; });
+  } else einst.belastung = Object.assign({}, S().einstellungen.belastung || einst.belastung);
+  einst.belastungGefragt = typeof e.belastungGefragt === 'boolean' ? e.belastungGefragt : !!S().einstellungen.belastungGefragt;
+  einst.favoriten = Array.isArray(e.favoriten) ? [...new Set(e.favoriten.filter(x => typeof x === 'string' && x.length <= 60))].slice(0, 200) : (S().einstellungen.favoriten || []).slice();
 
   const eigene = (Array.isArray(d.eigene) ? d.eigene : []).filter(x => x && typeof x.id === 'string' && x.id.length <= 60
     && typeof x.name === 'string' && ['zeit', 'halten', 'zaehlen'].includes(x.art))
@@ -349,7 +428,7 @@ function datenPruefen(text) {
       stimmung: ['frisch', 'gut', 'muede', ''].includes(x.stimmung) ? x.stimmung : '',
       urteil: ['leicht', 'passt', 'schwer', ''].includes(x.urteil) ? x.urteil : '',
       uebungen: (Array.isArray(x.uebungen) ? x.uebungen : []).filter(u => u && bekannt(u.id) && zahl(u.wert, 0, 100000))
-        .map(u => ({ id: u.id, wert: Math.round(u.wert) })) })));
+        .map(u => ({ id: u.id, wert: Math.round(u.wert), einh: u.einh === 'z' || u.einh === 's' ? u.einh : undefined })) })));
   const verlauf = verlaufPruefen(d.verlauf);
   const archiv = Array.isArray(d.archiv) ? verlaufPruefen(d.archiv) : S().archiv;
 
@@ -360,7 +439,8 @@ function datenPruefen(text) {
       if (!Number.isInteger(tag) || tag < 0 || tag > 6) return;
       const liste = (Array.isArray(p.liste) ? p.liste : [])
         .filter(x => x && bekannt(x.id) && zahl(x.wert, 1, 600) && zahl(x.pause, 0, 120) && zahl(x.runden, 1, 10))
-        .slice(0, 4).map(x => ({ id: x.id, wert: Math.round(x.wert), pause: Math.round(x.pause), runden: Math.round(x.runden) }));
+        .slice(0, 4).map(x => ({ id: x.id, wert: Math.round(x.wert), pause: Math.round(x.pause), runden: Math.round(x.runden),
+          einheit: ['zeit', 'halten', 'zaehlen', 'intervall', 'atem'].includes(x.einheit) ? x.einheit : undefined }));
       plan[tag] = { art: p.art === 'video' ? 'video' : 'ue', video: typeof p.video === 'string' ? p.video.slice(0, 300) : '', liste };
     });
   }
@@ -371,6 +451,15 @@ function datenPruefen(text) {
     Object.keys(b.werte).forEach(z => { if (Object.keys(ZONEN).includes(z) && ['kater', 'weh'].includes(b.werte[z])) befinden.werte[z] = b.werte[z]; });
   }
 
+  const ANPASSUNG_ART = ['zeit', 'halten', 'zaehlen'];
+  // Schnappschuss vor „Alle Werte auf Standard“: wird wie gespeichert übernommen (Form wie anpassung/stufen/einmal/einst)
+  const ws = d.werteSnap && typeof d.werteSnap === 'object' ? d.werteSnap : null;
+  const werteSnap = ws ? {
+    anpassung: Object.fromEntries(Object.entries(ws.anpassung || {}).filter(([k, q]) => bekannt(k) && q && typeof q === 'object')),
+    stufen: Object.fromEntries(Object.entries(ws.stufen || {}).filter(([k, n]) => bekannt(k) && [0, 1, 2].includes(n))),
+    einmal: ws.einmal && dauerGueltig(ws.einmal.minuten) ? ws.einmal : undefined,
+    einst: ws.einst && typeof ws.einst === 'object' ? ws.einst : {}
+  } : (S().werteSnap || null);
   const stufen = {};
   if (d.stufen && typeof d.stufen === 'object') {
     Object.keys(d.stufen).forEach(k => { if (bekannt(k) && [0, 1, 2].includes(d.stufen[k])) stufen[k] = d.stufen[k]; });
@@ -383,13 +472,25 @@ function datenPruefen(text) {
       const a = {};
       if (Number.isInteger(q.n) && q.n >= N_MIN && q.n <= N_MAX) a.n = q.n;
       Object.entries(WERTFELDER).forEach(([f, [min, max]]) => { if (Number.isInteger(q[f]) && q[f] >= min && q[f] <= max) a[f] = q[f]; });
+      if (ANPASSUNG_ART.includes(q.art) && bekannt(k)) a.art = q.art;
+      if (q.v && typeof q.v === 'object') {
+        a.v = {};
+        Object.keys(VARIANTEN).forEach(vn => {
+          const x = q.v[vn];
+          if (!x || typeof x !== 'object') return;
+          const y = {};
+          if (Number.isInteger(x.saetze) && x.saetze >= 1 && x.saetze <= 10) y.saetze = x.saetze;
+          if (Number.isInteger(x.wert) && x.wert >= 1 && x.wert <= 600) y.wert = x.wert;
+          if (Object.keys(y).length) a.v[vn] = y;
+        });
+      }
       anpassung[k] = a;
     });
   }
   const folgenNeu = (Array.isArray(d.folgen) ? d.folgen : []).filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{2,40}$/.test(f.id) && typeof f.name === 'string' && Array.isArray(f.liste))
     .slice(0, 50).map(f => ({ id: f.id, name: f.name.slice(0, 40), liste: [...new Set(f.liste.filter(bekannt))].slice(0, 40) }));
   const folgeWahl = folgenNeu.some(f => f.id === d.folgeWahl) ? d.folgeWahl : '';
-  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl } };
+  return { ok: true, daten: { einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, werteSnap } };
 }
 
 // ---------- Start ----------

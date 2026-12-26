@@ -29,15 +29,19 @@ function wochenInFolge(minuten = minutenJeTag()) {
   }
   return n;
 }
-// Übungen mit ihren gespeicherten Werten, die neueste zuerst
+// Übungen mit ihren gespeicherten Werten, die neueste zuerst. Sekunden und Wiederholungen getrennt
+// (einh: 's' oder 'z'; alte Einträge richten sich nach der heutigen Art der Übung)
 function uebungsVerlauf() {
   const werte = {};
   S().verlauf.forEach(e => (e.uebungen || []).forEach(u => {
-    (werte[u.id] = werte[u.id] || []).push({ datum: e.datum, wert: u.wert });
+    const u0 = ueber(u.id);
+    if (!u0) return;
+    const einh = u.einh || (u0.art === 'zaehlen' ? 'z' : 's');
+    const k = u.id + '|' + einh;
+    (werte[k] = werte[k] || []).push({ datum: e.datum, wert: u.wert });
   }));
   return Object.keys(werte)
-    .filter(id => ueber(id))
-    .map(id => ({ id, werte: werte[id].slice(-6), letzte: werte[id][werte[id].length - 1].datum }))
+    .map(k => { const [id, einh] = k.split('|'); return { id, einh, werte: werte[k].slice(-6), letzte: werte[k][werte[k].length - 1].datum }; })
     .sort((a, b) => (a.letzte < b.letzte ? 1 : -1));
 }
 // Stimmung in den letzten 30 Tagen

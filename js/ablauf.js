@@ -20,9 +20,11 @@ function tonAn() {
     if (tonKontext.state === 'suspended') tonKontext.resume();
   } catch (e) { tonKontext = null; /* ohne Ton weiter */ }
 }
+// Lautstärke der Töne (Menü, 0 bis 100 %): 60 % klingt wie bisher, darüber ist noch Luft
+function klangSpitze() { return Math.max(.0001, .16 * (E().lautstaerke ?? 60) / 60); }
 function klang(name) {
   const k = KLAENGE[name];
-  if (!E().ton || !E()[k.e]) return;
+  if (!E().ton || !E()[k.e] || (E().lautstaerke ?? 60) === 0) return;
   tonAn();
   if (!tonKontext) return;
   try {
@@ -32,7 +34,7 @@ function klang(name) {
       o.type = k.w;
       o.frequency.value = hz;
       g.gain.setValueAtTime(.0001, t);
-      g.gain.exponentialRampToValueAtTime(.16, t + .015);
+      g.gain.exponentialRampToValueAtTime(klangSpitze(), t + .015);
       g.gain.exponentialRampToValueAtTime(.0001, t + dauer);
       o.connect(g); g.connect(tonKontext.destination);
       o.start(t); o.stop(t + dauer + .02);
@@ -128,7 +130,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function ablaufStarten(schritte, titel) {
   ablaufStoppen();
   if (!schritte.length) return;
-  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, stimmung: '', urteil: '' };
+  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, einh: {}, einzeln: {}, stimmung: '', urteil: '' };
   lauf.uhr = setInterval(tick, 1000);
   tonAn();
   ablaufEl().hidden = false;
@@ -153,7 +155,7 @@ function naechste(erledigt) {
   const st = lauf.schritte[lauf.i];
   if (erledigt && st.typ === 'uebung') {
     const wert = st.art === 'zaehlen' ? lauf.zahl : st.wert;
-    if (wert > 0) lauf.ergebnis[st.id] = Math.max(lauf.ergebnis[st.id] || 0, wert);
+    if (wert > 0) { lauf.ergebnis[st.id] = Math.max(lauf.ergebnis[st.id] || 0, wert); lauf.einh[st.id] = st.art === 'zaehlen' ? 'z' : 's'; }
   }
   if (erledigt) lauf.gezaehlt += st.dur;
   lauf.i++;
@@ -218,11 +220,11 @@ function phaseJetzt() {
   const st = lauf.schritte[lauf.i];
   if (lauf.halt || lauf.finger) return 'halt';
   if (st.typ === 'bereit') return 'bereit';
-  return st.typ === 'pause' ? 'ruhe' : 'aktiv';
+  return st.typ === 'pause' ? (st.ende ? 'erholung' : 'ruhe') : 'aktiv';
 }
 // Ein Schritt als Stücke [Sekunden, Phase]: Seitenwechsel in zwei Hälften
 function stueckeVon(st) {
-  if (st.typ !== 'uebung') return [[st.dur, st.typ === 'pause' ? 'ruhe' : 'bereit']];
+  if (st.typ !== 'uebung') return [[st.dur, st.typ === 'pause' ? (st.ende ? 'erholung' : 'ruhe') : 'bereit']];
   return st.seiten ? [[st.dur / 2, 'aktiv'], [st.dur / 2, 'aktiv']] : [[st.dur, 'aktiv']];
 }
 // Derselbe Balken als Überblick (alle Farben voll), für die Seite einer Übung
@@ -339,21 +341,47 @@ function ablaufZeichnen() {
 }
 
 function fertigZeigen() {
+  const el = ablaufEl(), oben = el.scrollTop;
   lauf.fertig = true;
-  delete ablaufEl().dataset.phase;
+  delete el.dataset.phase;
   clearInterval(lauf.uhr);
   wachLoesen();
   const min = Math.max(1, Math.round(lauf.gezaehlt / 60));
   const wahl = (feld, werte) => '<div class="wahl ablauf-wahl" role="group">' + werte.map(([w, l]) =>
     '<button type="button" data-a="' + feld + '" data-wert="' + w + '"' + (lauf[feld] === w ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</div>';
-  ablaufEl().innerHTML = '<div class="ablauf-kopf"><span></span><span></span></div>'
+  // Alle Übungen dieser Einheit (auch übersprungene): einfacher / schwieriger, ignorieren, Favorit
+  const ids = [...new Set(lauf.schritte.filter(s => s.typ === 'uebung').map(s => s.id))];
+  const rahmen = ['marschieren', 'atmen'];
+  const zeilen = ids.map(id => {
+    const u = ueber(id), st = lauf.schritte.find(s => s.typ === 'uebung' && s.id === id);
+    if (!u || !st) return '';
+    const ign = ignoriert(id), fav = favorit(id), fest = rahmen.includes(id);
+    const menge = (st.n > 1 ? st.n + ' × ' : '') + st.wert + (st.art === 'zaehlen' ? ' Wdh.' : ' s');
+    const knopf = (klasse, a, name, inhalt, extra) => '<button type="button" class="rund ' + klasse + '" data-a="' + a + '" data-arg="' + sauber(id) + '" aria-label="' + name + '" title="' + name + '"' + (extra || '') + '>' + inhalt + '</button>';
+    return '<div class="nach-zeile' + (ign ? ' ign' : '') + '"><span class="m"><b>' + sauber(u.name) + '</b><small>' + (ign ? 'ignoriert' : menge + (lauf.einzeln[id] ? ' · angepasst' : '')) + '</small></span>'
+      + (fest || ign ? '' : knopf('', 'schwer', 'Einfacher', '−', ' data-d="-1"') + knopf('', 'schwer', 'Schwieriger', '+', ' data-d="1"'))
+      + (ign ? '' : knopf(fav ? 'an' : '', 'fav', fav ? 'Favorit entfernen' : 'Als Favorit merken', '★'))
+      + '<button type="button" class="neben nach-ign" data-a="ignorieren" data-arg="' + sauber(id) + '">' + (ign ? 'Wieder verwenden' : 'Ignorieren') + '</button></div>';
+  }).join('');
+  el.innerHTML = '<div class="ablauf-kopf"><span></span><span></span></div>'
     + '<div class="ablauf-mitte"><div class="ring" style="--teil:1"><span>✓</span></div>'
     + '<h2>' + (nameVon() ? 'Geschafft, ' + sauber(nameVon()) + '!' : 'Geschafft!') + '</h2><p>Etwa ' + min + ' Minuten. Wie fühlst du dich?</p>'
     + wahl('stimmung', [['frisch', 'Frisch'], ['gut', 'Gut'], ['muede', 'Müde']])
     + '<p>Wie war die Einheit?</p>'
     + wahl('urteil', [['leicht', 'Zu leicht'], ['passt', 'Passt'], ['schwer', 'Zu schwer']])
-    + '<p><small>Bei „Zu leicht“ wird es beim nächsten Mal etwas mehr, bei „Zu schwer“ etwas weniger.</small></p></div>'
+    + '<p><small>Bei „Zu leicht“ wird es beim nächsten Mal etwas mehr, bei „Zu schwer“ etwas weniger. Einzeln angepasste Übungen bleiben davon unberührt.</small></p>'
+    + (zeilen ? '<div class="nach"><h3 class="ab">Übungen dieser Einheit</h3>' + zeilen + '</div>' : '')
+    + '</div>'
     + '<div class="unten"><button type="button" class="gross" data-a="speichern">Speichern</button></div>';
+  el.scrollTop = oben;
+}
+// Nach der Einheit: Übung anpassen, ignorieren oder als Favorit; nur das Abschlussbild wird neu gezeichnet
+function nachBewerten(d) {
+  if (d.a === 'schwer') { schwieriger(d.arg, Number(d.d)); lauf.einzeln[d.arg] = true; }
+  else if (d.a === 'ignorieren') E().ignoriert = ignoriert(d.arg) ? E().ignoriert.filter(x => x !== d.arg) : [...(E().ignoriert || []), d.arg];
+  else if (d.a === 'fav') E().favoriten = favorit(d.arg) ? E().favoriten.filter(x => x !== d.arg) : [...(E().favoriten || []), d.arg];
+  store.sichern();
+  fertigZeigen();
 }
 
 function ablaufSpeichern() {
@@ -362,10 +390,11 @@ function ablaufSpeichern() {
     S().verlauf.push({
       id: neueKennung(), datum: heuteISO(), einheit: lauf.titel, sekunden: Math.round(lauf.gezaehlt),
       stimmung: lauf.stimmung, urteil: lauf.urteil,
-      uebungen: Object.keys(lauf.ergebnis).map(id => ({ id, wert: lauf.ergebnis[id] }))
+      uebungen: Object.keys(lauf.ergebnis).map(id => ({ id, wert: lauf.ergebnis[id], einh: lauf.einh[id] }))
     });
   }
-  if (lauf.urteil) stufenAnpassen(Object.keys(lauf.ergebnis), lauf.urteil);
+  // Einzeln angepasste Übungen bleiben vom Gesamturteil ausgenommen
+  if (lauf.urteil) stufenAnpassen(Object.keys(lauf.ergebnis).filter(id => !lauf.einzeln[id]), lauf.urteil);
   store.sichern();
   ablaufStoppen();
   zeichne();

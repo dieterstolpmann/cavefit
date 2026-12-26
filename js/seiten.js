@@ -22,7 +22,7 @@ const karte = x => '<div class="karte">' + x + '</div>';
 const ab = x => '<h3 class="ab">' + x + '</h3>';
 const text = x => '<div class="text">' + x + '</div>';
 const fuss = x => '<p class="fuss">' + x + '</p>';
-const appFuss = () => fuss('Version ' + MARKE.version + '<br>2026 by Dieter Stolpmann with Claude Code');
+const appFuss = () => '<p class="fuss einzeile">v' + MARKE.version + ' · 2026 by Dieter Stolpmann with Claude Code</p>';
 // Zeile, die zu einer Seite führt
 const zeile = (seite, icon, titel, unter, arg) => '<button type="button" class="zeile" data-a="gehe" data-seite="' + seite + '"'
   + (arg !== undefined ? ' data-arg="' + sauber(arg) + '"' : '') + '>' + sym(icon) + '<span class="m"><b>' + titel + '</b>'
@@ -58,33 +58,47 @@ const SYM_ZAHNRAD = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none"
 const SYM_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const SYM_START = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
 // Hinter dem Zahnrad: eigene Werte und das Ignorieren
+// Zahnrad: die Werte je Trainingszeit (Kurz, Mittel, Lang), Art der Übung, eigene Werte und Ignorieren
+let zahnradVariante = '';
 function zahnradTeil(u) {
   if (zahnradOffen !== u.id) return '';
-  const w = werteVon(u, grundwerte(u)), a = anp(u.id);
-  const feld = (name, titel, wert) => '<label class="zeile"><span class="m"><b>' + titel + '</b></span><input class="eingabe kurz" type="number" inputmode="numeric" data-wertfeld="' + name
-    + '" data-id="' + sauber(u.id) + '" min="' + WERTFELDER[name][0] + '" max="' + WERTFELDER[name][1] + '" value="' + wert + '"></label>';
-  return '<div id="werte">' + ab('Eigene Werte') + karte(vorschauBalken(schritteVon(grundwerte(u))) + feld('saetze', 'Sätze', w.saetze) + feld('vor', 'Vorbereitung (s)', w.vor)
-    + feld('wert', u.art === 'zaehlen' ? 'Wiederholungen' : 'Übungszeit (s)', w.wert) + feld('pause', 'Pause (s)', w.pause) + feld('ende', 'Erholung am Ende (s)', w.ende))
-    + '<p><small>Eigene Werte gelten in jeder Einheit.</small></p>'
-    + (Object.keys(a).length ? '<button type="button" class="neben" data-a="werte-weg" data-arg="' + sauber(u.id) + '">Zurück auf die Vorgabe</button>' : '')
+  const v = zahnradVariante || variante(E().dauer);
+  const g = grundwerte(u, v), w = werteVon(u, g, true);
+  const feld = (name, titel, wert, mitVariante) => '<label class="zeile"><span class="m"><b>' + titel + '</b></span><input class="eingabe kurz" type="number" inputmode="numeric" data-wertfeld="' + name
+    + '" data-id="' + sauber(u.id) + '"' + (mitVariante ? ' data-var="' + v + '"' : '') + ' min="' + WERTFELDER[name][0] + '" max="' + WERTFELDER[name][1] + '" value="' + wert + '"></label>';
+  const varWahl = '<div class="breit"><div class="k"><span class="m"><b>Werte für</b><small>Je nach Trainingszeit: ' + VARIANTEN[v] + '</small></span></div>'
+    + knopfReihe('zahnvar', '', [['kurz', 'Kurz'], ['mittel', 'Mittel'], ['lang', 'Lang']], v) + '</div>';
+  const artZeile = ['zeit', 'halten', 'zaehlen'].includes(basisArt(u.id))
+    ? '<div class="breit"><div class="k"><span class="m"><b>Zählt in</b><small>Aktiv-Zeit oder Wiederholungen</small></span></div>'
+      + knopfReihe('artwahl', u.id, [['zeit', 'Aktiv-Zeit'], ['zaehlen', 'Wiederholungen']], u.art === 'zaehlen' ? 'zaehlen' : 'zeit') + '</div>' : '';
+  const a = anp(u.id);
+  return '<div id="werte">' + ab('Eigene Werte') + karte(varWahl + artZeile + vorschauBalken(schritteVon(g))
+    + feld('saetze', 'Sätze', w.saetze, true) + feld('vor', 'Vorbereitung (s)', w.vor)
+    + feld('wert', u.art === 'zaehlen' ? 'Wiederholungen' : 'Übungszeit (s)', w.wert, true)
+    + (w.saetze > 1 ? feld('pause', 'Pause (s)', w.pause) : '') + feld('ende', 'Erholung am Ende (s)', w.ende))
+    + '<p><small>Eigene Werte gelten in jeder Einheit. Sätze und Wiederholungen gelten für die gewählte Trainingszeit.</small></p>'
+    + '<button type="button" class="neben" data-a="werte-weg" data-arg="' + sauber(u.id) + '"' + (Object.keys(a).length ? '' : ' disabled') + '>Zurück auf die Vorgabe</button>'
     + ignorierKnopf(u.id) + '</div>';
 }
 // Abfolge einer Übung, dazu einfacher / schwieriger
+// Abfolge einer Übung mit den Werten der gewählten Variante, dazu einfacher / schwieriger und das Zahnrad
 function abfolge(u) {
-  const x = grundwerte(u), a = anp(u.id), n = schritteZahl(u.id);
+  const v = zahnradVariante || variante(E().dauer);
+  const x = grundwerte(u, v), a = anp(u.id), n = schritteZahl(u.id);
   const einheit = u.art === 'zaehlen' ? ' Wdh.' : ' s';
   const schritte = schritteVon(x), offen = zahnradOffen === u.id;
   const zeilen = schritte.map(s => {
     const [phase, name, menge] = s.typ === 'bereit' ? ['bereit', 'Vorbereiten', s.dur + ' s']
-      : s.typ === 'pause' ? ['ruhe', s.ende ? 'Erholung am Ende' : 'Pause', s.dur + ' s'] : ['aktiv', s.n > 1 ? 'Satz ' + s.nr : 'Üben', s.wert + einheit];
+      : s.typ === 'pause' ? [s.ende ? 'erholung' : 'ruhe', s.ende ? 'Erholung am Ende' : 'Pause', s.dur + ' s'] : ['aktiv', s.n > 1 ? 'Satz ' + s.nr : 'Üben', s.wert + einheit];
     return '<li class="' + phase + '"><span>' + name + '</span><b>' + menge + '</b></li>';
   }).join('');
   return '<div class="abzeile">' + ab('Abfolge') + '<button type="button" class="rund" data-a="zahnrad" data-arg="' + sauber(u.id) + '" aria-expanded="' + offen + '" aria-label="Werte festlegen oder ignorieren" title="Werte festlegen oder ignorieren">' + SYM_ZAHNRAD + '</button></div>'
     + karte(vorschauBalken(schritte) + '<ul class="abfolge">' + zeilen + '</ul>')
     + zahnradTeil(u)
-    + '<div class="reihe"><button type="button" class="neben" data-a="schwer" data-d="-1" data-arg="' + sauber(u.id) + '">− Einfacher</button>'
+    + '<div class="reihe" style="margin-top:10px"><button type="button" class="neben" data-a="schwer" data-d="-1" data-arg="' + sauber(u.id) + '">− Einfacher</button>'
     + '<button type="button" class="neben" data-a="schwer" data-d="1" data-arg="' + sauber(u.id) + '">+ Schwieriger</button></div>'
-    + '<p><small>Gilt ab dem nächsten Mal' + (a.wert === undefined && n ? ', gerade ' + Math.abs(n) + (Math.abs(n) === 1 ? ' Stufe ' : ' Stufen ') + (n > 0 ? 'schwieriger' : 'einfacher') : '') + '. In Programmen können die Ausgangswerte etwas abweichen.</small></p>';
+    + '<p><small>Gilt ab dem nächsten Mal' + (a.wert === undefined && n ? ', gerade ' + Math.abs(n) + (Math.abs(n) === 1 ? ' Stufe ' : ' Stufen ') + (n > 0 ? 'schwieriger' : 'einfacher') : '') + '. In Programmen können die Ausgangswerte etwas abweichen.'
+    + (leichtGrund(u) ? ' Heute etwas leichter, wegen Muskelkater oder deiner Angaben.' : '') + '</small></p>';
 }
 
 // Weglassen: erst nachfragen, dann 5 Sekunden durchgestrichen stehen lassen (mit ↻ zurücknehmbar)
@@ -204,9 +218,16 @@ function heuteSeite() {
     + '">' + (belegt[d] > 0 ? '✓' : '') + '</span>' + WKURZ[i] + '</span>').join('') + '</div>'
     + text('<p>Geschafft: ' + trainiert + ' von ' + E().ziel + ' Tagen. Gestrichelt sind deine Trainingstage.</p><p><small>Jeder Tag zählt. Ein ausgelassener Tag ist kein Problem.</small></p>'));
   const w = befindenHeute(), info = Object.entries(w).filter(x => x[1]).map(([z, v]) => ZONEN[z] + (v === 'weh' ? ' tut weh' : ': Muskelkater'));
+  const stand = info.length && S().befinden.datum && S().befinden.datum !== heuteISO() ? ' (Stand vom ' + deutschDatum(S().befinden.datum) + ')' : '';
+  // Trainingsziel: wie viele passende Übungen bleiben nach den Einschränkungen übrig
+  const zielOn = E().trainingsziel && E().trainingsziel !== 'keins';
+  const zielAnzahl = zielOn ? alleUebungen().filter(u => zielPasst(u) && !blockiert(u.id)).length : 0;
+  const ziel = zielOn ? karte(text('<p><b>Ziel: ' + ZIELE[E().trainingsziel] + '.</b>' + (zielAnzahl < 3 ? (zielAnzahl === 1 ? ' Wegen deiner Angaben bleibt dafür nur eine Übung übrig.' : ' Wegen deiner Angaben bleiben dafür nur ' + zielAnzahl + ' Übungen übrig.') : ' Passende Übungen kommen öfter dran.') + '</p>')) : '';
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
-    ab('Befinden') + karte(zeile('befinden', 'herz', 'Wie geht’s dir heute?', info.length ? info.join(' · ') : 'Muskelkater oder Schmerzen angeben'))
+    ab('Befinden') + karte('<div class="mitx">' + zeile('befinden', 'herz', 'Wie geht’s dir heute?', (info.length ? info.join(' · ') + stand : 'Muskelkater oder Schmerzen angeben'))
+      + '<button type="button" class="chip-gut" data-a="alles-gut">Alles gut</button></div>')
     + folgeWahlLeiste()
+    + ziel
     + hero
     + vorschau
     + ab('Diese Woche') + woche
@@ -222,7 +243,7 @@ function uebungenSeite() {
     + ab('Dein Plan') + karte(zeile('plan', 'kalender', 'Mein Wochenplan', 'Tage, Übungen, Zeiten oder Video') + zeile('befinden', 'herz', 'Wie geht’s dir heute?', 'Muskelkater oder Schmerzen angeben') + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
 }
 function alleSeite() {
-  const gruppen = GRUPPEN.map((g, i) => ab(g) + karte(UEBUNGEN.filter(u => u.g === i && !ignoriert(u.id)).map(u => uebungZeile(u)).join(''))).join('');
+  const gruppen = GRUPPEN.map((g, i) => ab(g) + karte(alleUebungen().filter(u => u.g === i && !ignoriert(u.id)).map(u => uebungZeile(u)).join(''))).join('');
   const meine = S().eigene.filter(e => !ignoriert(e.id));
   const eigene = meine.length ? ab('Eigene Übungen') + karte(meine.map(e => uebungZeile(ueber(e.id))).join('')) : '';
   const aus = (E().ignoriert || []).map(ueber).filter(Boolean);
@@ -239,20 +260,27 @@ function detailSeite(id) {
   const leiste = aus ? '' : knopf('links', 'folge-dazu', 'Zu einer Sequenz hinzufügen', SYM_PLUS) + knopf('rechts', 'einzel', 'Einzeln starten', SYM_START);
   const bild = '<div class="bildkopf' + (u.eigen ? ' ohnebild' : '') + '">' + (u.eigen ? '' : figurBild(u, 'muster figur')) + leiste + '</div>';
   const kopf = karte(text(bild + (aus ? '<p><b>Diese Übung ist ignoriert</b> und kommt in keiner Einheit vor.</p><p><button type="button" class="neben" data-a="ignorieren" data-arg="' + sauber(id) + '">Wieder verwenden</button></p>' : '') + (u.kurz ? '<p>' + u.kurz + '</p>' : '')
-    + (heuteLieber ? '<p><b>Heute lieber auslassen.</b> Passt nicht zu deinem Befinden oder zu deinen Einstellungen. Beim Einzelstart wird eine passende Übung gezeigt.</p>' : '')));
+    + (heuteLieber ? '<p><b>Heute lieber auslassen.</b> Passt nicht zu deinem Befinden oder zu deinen Einschränkungen. Beim Einzelstart wird eine passende Übung gezeigt.</p>' : '')));
   const achten = u.achten.length ? ab('Darauf achten') + karte(text('<ul class="text">' + u.achten.map(x => '<li>' + sauber(x) + '</li>').join('') + '</ul>')) : '';
   const stufen = u.stufen ? ab('Drei Stufen') + karte(text(['Leicht', 'Normal', 'Schwer'].map((w, i) => '<p><b>' + w + ':</b> ' + u.stufen[i] + '</p>').join(''))) : '';
+  const belast = belastungVon(id).map(k => BELASTUNG[k]);
   const angaben = karte(text('<p><b>Art:</b> ' + sauber(u.artText) + '</p>'
     + (meiden ? '<p><b>Vorsicht bei Beschwerden:</b> ' + meiden + '</p>' : '')
+    + (belast.length ? '<p><b>Belastet:</b> ' + belast.join(', ') + '</p>' : '')
     + (u.nach ? '<p><b>Gut nach:</b> ' + u.nach.map(n => NACH[n]).join(', ') + '</p>' : '')));
-  const knoepfe = u.eigen ? '<div class="knoepfe"><button type="button" class="neben" data-a="eigen-weg" data-arg="' + sauber(id) + '">Eigene Übung löschen</button></div>' : '';
+  const favKnopf = '<button type="button" class="neben" data-a="fav" data-arg="' + sauber(id) + '">' + (favorit(id) ? 'Favorit entfernen' : 'Als Favorit merken') + '</button>';
+  const knoepfe = '<div class="knoepfe">' + favKnopf + (u.eigen ? '<button type="button" class="neben" data-a="eigen-weg" data-arg="' + sauber(id) + '">Eigene Übung löschen</button>' : '') + '</div>';
   return [u.name, u.eigen ? 'Eigene Übung' : GRUPPEN[u.g], kopf + abfolge(u) + achten + stufen + angaben + knoepfe];
 }
 function einheitSeite(i) {
   const e = EINHEITEN[i];
   if (!e) return ['Programm', '', karte(text('<p>Dieses Programm gibt es nicht.</p>'))];
-  const liste = e.liste.map(x => uebungZeile(ueber(x[0]), (x[3] > 1 ? x[3] + ' × ' : '') + x[1] + (ueber(x[0]).art === 'zaehlen' ? ' Wdh.' : ' s'))).join('');
-  return [e.name, e.minuten + ' Minuten', karte(text('<p>' + e.text + '</p><p><small>Die App füllt die Zeit: Passt eine Übung nicht mehr hinein, kommt sie nicht dran.</small></p>'))
+  const v = variante(e.minuten);
+  const liste = e.liste.map(x => {
+    const u = ueber(x[0]), z = zeileVon(u, v, u.art === basisArt(x[0]) ? x[1] : undefined);
+    return uebungZeile(u, (z.runden > 1 ? z.runden + ' × ' : '') + z.wert + (u.art === 'zaehlen' ? ' Wdh.' : ' s'));
+  }).join('');
+  return [e.name, e.minuten + ' Minuten', karte(text('<p>' + e.text + '</p><p><small>Die App füllt die Zeit: erst Sätze, dann weitere Übungen. Passt eine Übung nicht mehr hinein, kommt sie nicht dran. Für diese Dauer: ' + VARIANTEN[v] + '.</small></p>'))
     + ab('Übungen in diesem Programm') + karte(liste)
     + '<div class="knoepfe"><button type="button" class="gross" data-a="los" data-quelle="einheit" data-arg="' + i + '">Los geht’s</button></div>'];
 }
@@ -287,7 +315,7 @@ function planSeite() {
       const u = ueber(x.id) || { art: 'zeit' };
       return karte('<div class="text"><p class="kopfz"><select class="eingabe" data-plan-ue="' + i + '" aria-label="Übung">' + optionen(x) + '</select>'
         + '<button type="button" class="rund" data-a="plan-weg" data-i="' + i + '" aria-label="Übung entfernen">×</button></p>'
-        + '<div class="stellen">' + stell(i, 'wert', x.wert, u.art === 'zaehlen' ? 'Wiederholungen' : 'Sekunden')
+        + '<div class="stellen">' + stell(i, 'wert', planWert(x), u.art === 'zaehlen' ? 'Wiederholungen' : 'Sekunden')
         + stell(i, 'pause', x.pause, 'Pause (s)') + stell(i, 'runden', x.runden, 'Durchgänge') + '</div></div>');
     }).join('');
     h += p.liste.length < 4 ? '<button type="button" class="neben" data-a="plan-neu">+ Übung hinzufügen (' + p.liste.length + ' von 4)</button>' : '';
@@ -299,17 +327,24 @@ function planSeite() {
 // ---------- Befinden ----------
 function befindenSeite() {
   const w = befindenHeute();
-  return ['Wie geht’s dir heute?', 'Gilt nur für heute',
-    karte(text('<p>Tippe an, wo etwas ist. Schmerz lässt die Stelle aus, Muskelkater nur bei Kraft und Kreislauf.</p>'))
-    + karte(Object.entries(ZONEN).map(([z, n]) => '<div class="koerper"><b>' + n + '</b>'
-      + knopfReihe('zone', z, [['', 'Gut'], ['kater', 'Muskelkater'], ['weh', 'Tut weh']], w[z] || '') + '</div>').join(''))
+  return ['Wie geht’s dir heute?', 'Bleibt, bis du es änderst oder „Gut“ wählst',
+    karte(text('<p>Tippe an, wo etwas ist. Tut etwas weh, lässt die App die Übung aus. Bei Muskelkater macht sie die Übungen leichter.</p>'
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="alles-gut">Alles gut</button></div>'))
+    + karte(Object.entries(ZONEN).map(([z, n]) => '<div class="koerper"><b>' + n + '</b>' + zonenWahl(z, w) + '</div>').join(''))
     + karte(text('<p><small>Bei starken oder anhaltenden Schmerzen, Schwellung oder nach einem Sturz: nicht üben, sondern ärztlich fragen.</small></p>'))];
+}
+// Drei Antworten je Körperstelle; „Gut“ ist grün, wenn es gilt
+function zonenWahl(z, w) {
+  return '<div class="wahl" role="group" aria-label="' + ZONEN[z] + '">' + [['', 'Gut'], ['kater', 'Muskelkater'], ['weh', 'Tut weh']].map(([x, l]) => {
+    const an = (w[z] || '') === x;
+    return '<button type="button" data-a="zone" data-feld="' + z + '" data-wert="' + x + '" aria-pressed="' + an + '" class="' + (an ? (x ? 'an' : 'an gut') : '') + '">' + l + '</button>';
+  }).join('') + '</div>';
 }
 
 // ---------- Dehnen ----------
 let dehnNach = 'rad';
 function dehnenSeite() {
-  const liste = UEBUNGEN.filter(u => u.nach && u.nach.includes(dehnNach) && !ignoriert(u.id))
+  const liste = alleUebungen().filter(u => u.nach && u.nach.includes(dehnNach) && !ignoriert(u.id))
     .map(u => uebungZeile(u, blockiert(u.id) ? 'Heute lieber auslassen' : '30 Sekunden je Seite')).join('');
   return ['Dehnen', 'Auch einfach zwischendurch',
     '<div class="wahl" role="group" aria-label="Wonach">' + Object.entries(NACH).map(([k, n]) => '<button type="button" data-a="dehnnach" data-wert="' + k + '"'
@@ -352,9 +387,9 @@ function verlaufSeite() {
     + kachel(schnitt, 'Minuten je Woche im Schnitt') + '</div>';
   const woche = wocheTage(0).map(d => minuten[d] || 0);
   const uebungen = uebungsVerlauf().slice(0, 6).map(ue => {
-    const einh = ueber(ue.id).art === 'zaehlen' ? 'Wdh.' : 'Sek.';
+    const einh = ue.einh === 'z' ? 'Wdh.' : 'Sek.';
     const erster = ue.werte[0].wert, letzter = ue.werte[ue.werte.length - 1].wert;
-    return diagramm(sauber(ueber(ue.id).name), ue.werte.map(w => w.wert), ue.werte.map(w => deutschDatum(w.datum).slice(0, 5)), einh,
+    return diagramm(sauber(ueber(ue.id).name) + (ue.einh === 'z' ? ' (Wiederholungen)' : ''), ue.werte.map(w => w.wert), ue.werte.map(w => deutschDatum(w.datum).slice(0, 5)), einh,
       'Von ' + erster + ' auf ' + letzter + ' ' + einh + ', letzte ' + ue.werte.length + ' Mal');
   }).join('');
   const st = stimmungZaehlen();
@@ -383,25 +418,41 @@ function menueSeite() {
     + Object.entries(BESCHWERDEN).map(([k, n]) => '<button type="button" data-a="meiden" data-wert="' + k + '" aria-pressed="' + e.meiden.includes(k) + '"'
       + (e.meiden.includes(k) ? ' class="an"' : '') + '>' + n + '</button>').join('') + '</div></div>';
   const darst = knopfReihe('darstellung', '', [['standard', 'Standard'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], Geruest.darstellung());
+  const ziele = '<div class="breit"><div class="k"><span class="m"><b>Trainingsziel</b><small>Passende Übungen kommen in „Heute“ öfter dran</small></span></div>'
+    + '<select id="trainingsziel" class="eingabe" aria-label="Trainingsziel">' + Object.entries(ZIELE).map(([k, n]) => '<option value="' + k + '"' + (e.trainingsziel === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>';
+  const einschr = '<div class="breit"><div class="k"><span class="m"><b>Einschränkungen</b><small>„Schonen“ lässt Übungen aus, „Beeinträchtigt“ macht sie leichter</small></span></div></div>'
+    + Object.entries(BELASTUNG).map(([k, n]) => '<div class="breit"><div class="k"><span class="m"><b>' + n + '</b></span></div><div class="wahl" role="group" aria-label="' + n + '">'
+      + [['ok', 'OK'], ['beeintr', 'Beeinträchtigt'], ['schonen', 'Schonen']].map(([w, l]) => '<button type="button" data-a="belastung" data-feld="' + k + '" data-wert="' + w + '"'
+      + (e.belastung[k] === w ? ' class="an" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</div></div>').join('')
+    + '<p><small>Ersetzt keinen ärztlichen Rat. Der kurze Fragebogen erscheint beim Start; hier kannst du ihn jederzeit ändern.</small></p>';
+  const werte = '<p><small>Setzt alle Übungswerte (Sätze, Zeiten, Wiederholungen, Art, Einfacher und Schwieriger) und die Zeitvorgaben zurück. Verlauf, Plan, Name, Favoriten und Einschränkungen bleiben.</small></p>'
+    + '<div class="knoepfe"><button type="button" class="neben" data-a="werte-alle">Alle Werte auf Standard</button>'
+    + (S().werteSnap ? '<button type="button" class="neben" data-a="werte-zurueck">Rückgängig: vorherige Werte zurückholen</button>' : '') + '</div>';
+  const lautstaerke = '<div class="breit"><div class="k"><span class="m"><b>Lautstärke der Töne</b><small>' + (e.lautstaerke ?? 60) + ' %</small></span></div>'
+    + '<input type="range" id="lautstaerke" min="0" max="100" step="5" value="' + (e.lautstaerke ?? 60) + '" aria-label="Lautstärke der Töne" style="width:100%"></div>';
+  const darstRow = '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>';
   return ['Menü', 'Einstellungen, Hilfe und Infos',
-    karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Aktiv, beweglich, entspannt – direkt zu Hause.</small></span></div>')
+    (datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '')
+    + karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Aktiv, beweglich, entspannt – direkt zu Hause.</small></span></div>')
     + ab('Dein Name') + karte('<form id="nameForm" class="text"><div class="namezeile"><input class="eingabe" name="name" maxlength="30" value="' + sauber(nameVon())
       + '" placeholder="Vorname" aria-label="Dein Name"><button type="submit" class="neben">Speichern</button>'
       + (nameVon() ? '<button type="button" class="rund" data-a="name-weg" aria-label="Name löschen" title="Name löschen">×</button>' : '')
       + '</div><p><small>Bleibt nur auf diesem Gerät.</small></p></form>')
-    + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit')
-      + '<div class="breit"><div class="k"><span class="m"><b>Darstellung</b><small>Standard folgt dem Gerät</small></span></div>' + darst.replace('<div class="wahl" role="group">', '<div class="wahl" role="group" aria-label="Darstellung">') + '</div>')
+    + ab('Allgemein') + karte(zeile('hilfe', 'hilfe', 'Hilfe', 'So geht es, Tipps, Gesundheit') + darstRow)
     + ab('Einstellungen') + karte(figuren
       + auswahl('Dauer der Einheit', 'So lang ist „Heute“', 'set', 'dauer', DAUERN.map(m => [m, m + ' Min']))
       + '<label class="zeile"><span class="m"><b>Eigene Zeit</b><small>' + DAUER_MIN + ' bis ' + DAUER_MAX + ' Minuten</small></span><input id="dauerFrei" class="eingabe kurz" type="number" inputmode="numeric" min="' + DAUER_MIN + '" max="' + DAUER_MAX + '" value="' + e.dauer + '"></label>'
       + auswahl('Wochenziel', 'So oft möchtest du pro Woche üben', 'set', 'ziel', [[3, '3'], [4, '4']])
       + tage
+      + ziele
+      + auswahl('Übungen je Einheit', 'Ohne Aufwärmen und Ausklingen; über 20 Min sind es bis zu zwei mehr', 'set', 'maxUebungen', [[4, '4'], [5, '5'], [6, '6'], [7, '7']])
       + auswahl('Vorbereitung', 'Vor jeder Übung', 'set', 'pause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Pause', 'Zwischen den Sätzen, wenn die Übung nichts Eigenes hat', 'set', 'satzpause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Erholung', 'Nach jeder Übung, wenn sie nichts Eigenes hat', 'set', 'erholung', [0, ...PAUSEN].map(s => [s, s + ' s']))
       + auswahl('Wiederholungen zählen', 'Wie bei Kniebeugen und Ähnlichem', 'set', 'zaehlweise', [['tippen', 'Tippen'], ['takt', 'Takt']])
       + schalter('aufwaermen', 'Aufwärmen und Ausklingen', 'In jeder Einheit, zählt zur Übungszeit')
       + schalter('ton', 'Töne', 'Alle Signale ein oder aus')
+      + lautstaerke
       + schalter('tonLos', 'Ton „Los“', 'Die Pause ist vorbei, weiter geht’s')
       + schalter('tonPause', 'Ton „Pause“', 'Ein Satz ist geschafft')
       + schalter('tonEnde', 'Ton „Übung fertig“', 'Am Ende jeder Übung')
@@ -410,6 +461,8 @@ function menueSeite() {
       + schalter('wach', 'Bildschirm anlassen', 'Während einer Einheit')
       + schalter('startbild', 'Startbild zeigen', 'Beim Öffnen der App')
       + rueck)
+    + ab('Einschränkungen') + karte(einschr)
+    + ab('Übungswerte') + karte(werte)
     + ab('Daten und Info') + karte(zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
       + zeile('neu', 'neu', 'Was ist neu') + zeile('quellen', 'quelle', 'Quellen und Lizenzen') + zeile('ueber', 'info', 'Über die App'))
     + ab('Weitere Apps') + karte('<a class="zeile" href="https://dieterstolpmann.github.io/" target="_blank" rel="noopener">' + sym('stern')
@@ -429,14 +482,16 @@ function hilfeSeite() {
     ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute oder dauerhaft weg (5 Sekunden lang mit ↻ rückgängig); auf der Seite einer Übung kannst du über das Zahnrad neben „Abfolge“ eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; die Reihenfolge änderst du durch Ziehen an ≡. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
     ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
     ['Wochenplan', 'Im Plan legst du je Tag bis zu vier Übungen fest, mit Sekunden oder Wiederholungen, Pause und Durchgängen. Oder du trägst einen YouTube-Link ein.'],
-    ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Die App tauscht die betroffene Übung gegen eine andere aus. Das gilt nur für heute.'],
+    ['Befinden', 'Wenn etwas weh tut oder du Muskelkater hast, tippe es unter „Wie geht’s dir heute?“ an. Tut etwas weh, lässt die App die Übung aus. Bei Muskelkater macht sie die Übungen leichter. Das bleibt, bis du es änderst oder „Gut“ wählst; „Alles gut“ setzt alles zurück.'],
+    ['Einschränkungen und Ziel', 'Im Menü stellst du ein, was du schonen musst (Knien, Hände, Fuß, einbeiniges Stehen, Hocke). Bei „Schonen“ kommen solche Übungen nicht vor, bei „Beeinträchtigt“ werden sie leichter. Mit dem Trainingsziel (zum Beispiel Armkraft) kommen passende Übungen öfter dran.'],
+    ['Nach der Einheit', 'Unter „Übungen dieser Einheit“ kannst du jede Übung einfacher oder schwieriger machen, ignorieren oder als Favorit merken.'],
     ['Haken und Woche', 'Nach einer Einheit bekommt der Tag einen Haken. Danach fragt die App kurz, wie es dir geht und ob die Einheit zu leicht oder zu schwer war. Verpasste Tage werden nicht angemahnt.'],
     ['Name und Statistik', 'Dein Name steht nur auf diesem Gerät und lässt sich im Menü ändern oder löschen. Die Statistik setzt du unter „Fortschritt“ zurück. Der alte Stand bleibt aufbewahrt und lässt sich wiederherstellen.'],
     ['Aufs Handy legen', 'Android: im Browser-Menü „App installieren“. iPhone: in Safari „Teilen“, dann „Zum Home-Bildschirm“.'],
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.12.0</b></p><ul><li>Pause und Erholung sind unterschiedlich gefärbt (Erholung in Lila).</li><li>Zahnrad: Werte je Trainingszeit (kurz, mittel, lang), Aktiv-Zeit oder Wiederholungen umschaltbar, „Zurück auf die Vorgabe“ immer sichtbar.</li><li>Menü: „Alle Werte auf Standard“ mit Rückgängig; Lautstärke der Töne.</li><li>Muskelkater macht Übungen leichter statt sie zu sperren; Befinden bleibt, bis du es änderst.</li><li>Kurzer Fragebogen zu Einschränkungen (Knien, Hände, Fuß, Einbein, Hocke) zu Beginn, im Menü änderbar.</li><li>Trainingsziel: Armkraft, Beine, Rumpf, Beweglichkeit, Ausdauer.</li><li>Nach der Einheit: Übungen einfacher, schwieriger, ignorieren oder als Favorit merken.</li><li>Lange Einheiten bekommen eher einen zusätzlichen Satz als eine weitere Übung.</li></ul><p><b>Version 0.11.0</b></p><ul><li>Etwas kompakter: Das große Logo auf „Heute“ ist jetzt dezent im Hintergrund.</li><li>Intervallübungen laufen als richtige Sätze (etwa 2 × 20 s).</li><li>Pause und Erholung sind auf 10 s voreingestellt und in den Einstellungen änderbar.</li></ul>'
     + '<p><b>Version 0.10.0</b></p><ul><li>Balken über der Abfolge; das Zahnrad steht jetzt daneben, das Plus links im Bild.</li><li>Weglassen fragt nach (nur heute oder dauerhaft) und lässt sich 5 Sekunden lang zurücknehmen.</li><li>Die Dauerwahl zeigt „Default“ mit Minuten.</li></ul>'
     + '<p><b>Version 0.9.0</b></p><ul><li>Eigene Sequenzen: Übungen zusammenstellen, durch Ziehen sortieren und oben auf „Heute“ statt des Standards wählen.</li><li>Auf dem Übungsbild: Zahnrad (eigene Werte, ignorieren), Plus (zur Sequenz) und Dreieck (einzeln starten).</li></ul>'
     + '<p><b>Version 0.8.0</b></p><ul><li>Jede Übung zeigt ihre Abfolge; mit „Einfacher“ und „Schwieriger“ passt sie sich an.</li><li>Über das Zahnrad legst du Sätze, Zeiten, Wiederholungen, Pausen und Erholung selbst fest.</li></ul>'

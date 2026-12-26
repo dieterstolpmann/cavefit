@@ -7,11 +7,8 @@ const folgeUebungen = f => f.liste.map(ueber).filter(Boolean);
 function folgeSchritte(f) {
   const ids = folgeUebungen(f).map(u => u.id).filter(id => !ignoriert(id));
   if (!ids.length) return [];
-  const schritte = ersetzen(ids.map(id => grundwerte(ueber(id)))).flatMap(schritteVon);
-  if (!E().aufwaermen) return schritte;
   // Aufwärmen und Ausklingen nur ergänzen, wenn die Sequenz sie nicht selbst enthält
-  const fest = id => (schritte.some(s => s.id === id) ? [] : ersetzen([{ id, wert: 60, pause: 0, runden: 1, fest: true }]).flatMap(schritteVon));
-  return [].concat(fest('marschieren'), schritte, fest('atmen'));
+  return mitRahmen(ersetzen(ids.map(id => grundwerte(ueber(id)))));
 }
 const folgeInfo = f => {
   const n = folgeUebungen(f).length, s = folgeSchritte(f);

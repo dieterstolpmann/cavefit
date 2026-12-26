@@ -98,3 +98,12 @@ const BELASTET = {
   katze:'ruecken knie', hund:'schultern arme waden', kind:'knie', nacken:'nacken', baum:'waden', atmen:'',
   'dehn-waden':'waden', 'dehn-vorne':'oberschenkel knie', 'dehn-hinten':'oberschenkel', 'dehn-huefte':'huefte knie', 'dehn-po':'huefte', 'dehn-ruecken':'ruecken', 'dehn-seite':'ruecken', 'dehn-brust':'schultern', 'dehn-schulter':'schultern arme'
 };
+
+// Fragebogen am Anfang: welche Körperhaltung eine Übung braucht (schonen sperrt, beeinträchtigt macht leichter)
+const BELASTUNG = { knien: 'Knien', springen: 'Springen', haende: 'Hände und Handgelenke belasten', fuss: 'Fuß und Sprunggelenk belasten', einbein: 'Auf einem Bein stehen', hocke: 'Tief in die Hocke' };
+const BELAST_UEB = {
+  katze: 'knien haende', vierfuessler: 'knien haende', kind: 'knien hocke', 'dehn-huefte': 'knien',
+  liegestuetz: 'haende', dips: 'haende', hund: 'haende',
+  hampelmann: 'springen fuss', marschieren: 'springen fuss', wadenheben: 'fuss', treppe: 'fuss', 'dehn-waden': 'fuss',
+  ausfallschritt: 'fuss einbein hocke', kniebeuge: 'hocke', wandsitzen: 'hocke', baum: 'einbein', 'beinheben-seit': 'einbein'
+};

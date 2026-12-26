@@ -24,7 +24,8 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
   const SCHLUESSEL = 'cavefit.daten';
   const vorgabe = () => ({
     einstellungen: { dauer: 10, ziel: 3, trainingstage: [0, 2, 4], pause: 10, satzpause: 10, erholung: 10, zaehlweise: 'tippen', aufwaermen: true,
-      ton: true, tonLos: true, tonPause: true, tonEnde: true, tonZaehl: true, feuerwerk: true, wach: true, startbild: true, figur: 'frau', meiden: [], ignoriert: [], name: '', nameGefragt: false },
+      ton: true, tonLos: true, tonPause: true, tonEnde: true, tonZaehl: true, feuerwerk: true, wach: true, startbild: true, figur: 'frau', meiden: [], ignoriert: [], name: '', nameGefragt: false,
+      lautstaerke: 60, trainingsziel: 'keins', maxUebungen: 5, belastung: { knien: 'ok', springen: 'ok', haende: 'ok', fuss: 'ok', einbein: 'ok', hocke: 'ok' }, belastungGefragt: false, favoriten: [] },
     verlauf: [],    // { id, datum, einheit, sekunden, stimmung, urteil, uebungen: [{ id, wert }] }
     archiv: [],     // Verlauf aus der Zeit vor dem Zurücksetzen (wiederherstellbar), gleiche Form wie verlauf
     plan: {},       // Tag 0 (Montag) bis 6 (Sonntag): { art: 'ue' | 'video', video, liste: [{ id, wert, pause, runden }] }
@@ -33,7 +34,8 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
     anpassung: {},  // je Übung: { n, saetze, vor, wert, pause, ende }
     folgen: [],     // eigene Sequenzen: { id, name, liste: [Übungs-id] }
     folgeWahl: '',  // Sequenz für „Heute“, leer = Standard
-    stufen: {}      // Übungs-id: 0 leicht, 1 normal, 2 schwer
+    stufen: {},     // Übungs-id: 0 leicht, 1 normal, 2 schwer
+    werteSnap: null // Stand vor „Alle Werte auf Standard“ (zum Rückgängigmachen): { anpassung, stufen, einmal, einst }
   });
   let daten = vorgabe();
   try {
