@@ -415,7 +415,7 @@ function datenPruefen(text) {
   if ([0, ...PAUSEN].includes(e.erholung)) einst.erholung = e.erholung;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
-  ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
+  ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'ansage', 'feuerwerk', 'wach', 'startbild'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
   if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
   if (Array.isArray(e.meiden)) einst.meiden = e.meiden.filter(m => Object.keys(BESCHWERDEN).includes(m));
   // Neue Einstellungen: fehlen sie (ältere Sicherung), bleibt, was auf diesem Gerät steht
