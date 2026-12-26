@@ -1,0 +1,47 @@
+/* CAVEfit: große Ansicht für PC und Tablet, aus 2 bis 3 Metern lesbar. Betrifft nur die laufende Einheit
+   (Klasse .lauf-mitte), nicht das Abschlussbild. Handys bleiben unverändert: quer sind sie niedriger als 500 px. */
+
+/* Ohne große Ansicht sind die beiden Hüllen unsichtbar: alles steht untereinander wie bisher. */
+.lauf-bild, .lauf-info { display:contents; }
+
+/* Tablet hochkant: eine Spalte, alles größer */
+@media (orientation:portrait) and (min-width:700px) and (min-height:900px) {
+  .ablauf:has(.lauf-mitte) .ablauf-kopf, .ablauf:has(.lauf-mitte) .unten { max-width:640px; }
+  .ablauf-kopf:has(+ .lauf-mitte) { font-size:1.4rem; }
+  .lauf-mitte.ablauf-mitte { max-width:640px; }
+  .lauf-mitte .ablauf-bild { width:min(60vw,29vh); }
+  .lauf-mitte .ring { width:min(54vw,27vh); }
+  .lauf-mitte .ring span { font-size:11vh; }
+  .lauf-mitte .ring small { font-size:3vh; }
+  .lauf-mitte .balken { max-width:100%; }
+  .lauf-mitte .balken i { height:18px; border-radius:9px; }
+  .lauf-mitte h2 { font-size:3.8vh; line-height:1.2; }
+  .lauf-mitte p { font-size:2.4vh; }
+  .ablauf:has(.lauf-mitte) .unten button { font-size:1.4rem; min-height:64px; }
+}
+
+/* PC und Tablet quer: Bild links, Zahl und Name rechts */
+@media (orientation:landscape) and (min-width:900px) and (min-height:500px) {
+  /* kein Rollbalken der Seite dahinter */
+  html:has(.lauf-mitte) { overflow:hidden; }
+  .ablauf-kopf:has(+ .lauf-mitte) { max-width:none; font-size:2.6vh; }
+  .lauf-mitte.ablauf-mitte { flex-direction:row; gap:4vw; max-width:none; min-height:0; }
+  .lauf-mitte .lauf-bild { display:flex; justify-content:flex-end; flex:1 1 0; min-width:0; }
+  .lauf-mitte .lauf-bild:empty { display:none; }
+  .lauf-mitte .lauf-info { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1 1 0; min-width:0; }
+  .lauf-mitte .ablauf-antippen:has(.ablauf-bild), .lauf-mitte .lauf-bild > img { width:min(100%,68vh); }
+  .lauf-mitte .ablauf-bild { display:block; width:100%; max-height:none; height:auto; margin:0; }
+  .lauf-mitte .lauf-bild > img.ablauf-bild { width:min(100%,68vh); }
+  .lauf-mitte .ring { width:min(40vw,44vh); margin:0 0 1.5vh; }
+  .lauf-mitte .ring span { font-size:18vh; }
+  .lauf-mitte .ring small { font-size:4vh; max-width:7.5em; }
+  .lauf-mitte .balken { max-width:100%; }
+  .lauf-mitte .balken i { height:1.8vh; border-radius:1vh; }
+  .lauf-mitte .balken i.ruhe, .lauf-mitte .balken i.erholung, .lauf-mitte .balken i.bereit { height:1.4vh; }
+  .lauf-mitte h2 { font-size:6.5vh; line-height:1.15; margin:.6vh 0; }
+  .lauf-mitte p { font-size:3.8vh; margin:0 0 .6vh; }
+  /* Knöpfe in einer Reihe, das spart Höhe */
+  .ablauf:has(.lauf-mitte) .unten { display:flex; gap:.5rem; max-width:900px; margin-top:1vh; }
+  .ablauf:has(.lauf-mitte) .unten .reihe { flex:1; }
+  .ablauf:has(.lauf-mitte) .unten button { font-size:1.3rem; min-height:56px; margin:0; }
+}

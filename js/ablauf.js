@@ -43,6 +43,47 @@ function klang(name) {
   } catch (e) { /* ohne Ton weiter */ }
 }
 
+// Ansagen (Menü, standardmäßig aus): Die Stimme des Geräts nennt Übung, Pause und Seitenwechsel.
+// Sie beginnt erst nach den Signaltönen und verstummt bei Pause, Überspringen und Abbruch.
+let ansageUhr = null;
+function stille() {
+  clearTimeout(ansageUhr);
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+function ansage(text) {
+  const laut = E().lautstaerke ?? 60;
+  if (!E().ansage || !E().ton || !laut || !window.speechSynthesis) return;
+  stille();
+  const warten = tonKontext ? Math.max(0, tonFrei - tonKontext.currentTime) : 0;
+  ansageUhr = setTimeout(() => {
+    const s = new SpeechSynthesisUtterance(text);
+    s.lang = 'de-DE';
+    s.volume = Math.min(1, laut / 60);
+    window.speechSynthesis.speak(s);
+  }, warten * 1000 + 80);
+}
+
+// Tasten am PC: Leertaste = Pause und Weiter, Eingabetaste = eine Wiederholung zählen.
+// Wer einen Knopf mit der Tabulatortaste angewählt hat, bedient ihn wie gewohnt.
+let perTab = false;
+document.addEventListener('pointerdown', () => { perTab = false; }, true);
+function tasteFuerAblauf(e) {
+  if (!lauf || lauf.fertig || e.ctrlKey || e.altKey || e.metaKey || (e.key !== ' ' && e.key !== 'Enter')) return false;
+  if (document.querySelector('dialog[open]')) return false;
+  // nur Knöpfe im Ablauf selbst: ein angewählter Knopf der Seite dahinter (z. B. „Start“) darf nicht erneut auslösen
+  return !(perTab && ablaufEl().contains(e.target) && e.target.closest('button'));
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Tab') perTab = true;
+  if (!tasteFuerAblauf(e)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (e.key === ' ') { lauf.halt = !lauf.halt; stand(); }
+  else zaehle(1);
+});
+// manche Browser lösen den Knopf erst beim Loslassen der Leertaste aus
+document.addEventListener('keyup', e => { if (tasteFuerAblauf(e)) e.preventDefault(); });
+
 // Dezentes Feuerwerk über dem Abschlussbild, etwa drei Sekunden
 function feuerwerk() {
   if (!E().feuerwerk || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -139,6 +180,7 @@ function ablaufStarten(schritte, titel) {
 }
 function ablaufStoppen() {
   if (lauf) { clearInterval(lauf.uhr); clearTimeout(lauf.schluss); }
+  stille();
   lauf = null;
   const el = ablaufEl();
   if (el) { el.hidden = true; el.innerHTML = ''; delete el.dataset.phase; }
@@ -147,8 +189,15 @@ function ablaufStoppen() {
 
 function schrittBeginnt() {
   lauf.s = 0; lauf.zahl = 0;
-  if (lauf.i >= lauf.schritte.length) { fertigZeigen(); if (lauf.gezaehlt > 0) feuerwerk(); return; }
+  if (lauf.i >= lauf.schritte.length) { fertigZeigen(); if (lauf.gezaehlt > 0) { feuerwerk(); ansage('Geschafft'); } return; }
   ablaufZeichnen();
+  ansageZumSchritt();
+}
+function ansageZumSchritt() {
+  const st = lauf.schritte[lauf.i];
+  stille();
+  if (st.typ === 'pause') return ansage(st.ende ? 'Erholung' : 'Pause');
+  if (st.typ === 'bereit' && ueber(st.id)) ansage('Gleich: ' + ueber(st.id).name);
 }
 // Ein Schritt ist vorbei. erledigt = false heißt überspringen (zählt nicht).
 function naechste(erledigt) {
@@ -176,6 +225,7 @@ function zaehle(d) {
   if (!st || lauf.halt || lauf.schluss || st.art !== 'zaehlen') return;
   lauf.zahl = Math.max(0, lauf.zahl + d);
   stand();
+  if (d > 0 && st.seiten && lauf.zahl === Math.ceil(st.wert / 2)) ansage('Seite wechseln');
   // voller Ring und letzte Zahl bleiben kurz stehen
   if (lauf.zahl >= st.wert) lauf.schluss = setTimeout(() => naechste(true), 700);
 }
@@ -189,7 +239,7 @@ function tick() {
     return;
   }
   lauf.s++;
-  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) klang('los');
+  if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.wert / 2)) { klang('los'); ansage('Seite wechseln'); }
   if (lauf.s >= st.dur) return naechste(true);
   stand();
 }
@@ -203,7 +253,9 @@ function anzeige() {
   if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Mach dich bereit' };
   if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: st.ende ? 'Erholen' : 'Kurz ausruhen' };
   if (st.art === 'zaehlen') {
-    let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : 'In den Kreis tippen';
+    // am PC (Maus statt Finger) zählt auch die Eingabetaste
+    const maus = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
     return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
   }
@@ -292,6 +344,7 @@ function stand() {
   document.getElementById('ring').style.setProperty('--teil', Math.min(1, Math.max(0, a.teil)));
   document.getElementById('hinweis').textContent = lauf.halt ? 'Angehalten' : a.hinweis;
   haltKnopf();
+  if (lauf.halt) stille();
   document.getElementById('satz').textContent = satzText();
   document.getElementById('balken').innerHTML = balkenTeile();
   ablaufEl().dataset.phase = phaseJetzt();
@@ -320,15 +373,16 @@ function ablaufZeichnen() {
   const details = ue ? ' data-a="ablauf-info" data-arg="' + sauber(ue.id) + '" aria-haspopup="dialog"' : '';
   el.innerHTML = '<div class="ablauf-kopf"><span>' + kopfText + '</span>'
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
-    + '<div class="ablauf-mitte">'
+    + '<div class="ablauf-mitte lauf-mitte"><div class="lauf-bild">'
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
     + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + E().figur + '.jpg" alt="">' : '')
+    + '</div><div class="lauf-info">'
     + kreis
     + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
     + '<h2>' + (ue ? '<button type="button" class="ablauf-antippen"' + details + '>' + sauber(titel) + '</button>' : titel) + '</h2>'
     + '<p id="satz">' + satzText() + '</p>'
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
-    + '</div>'
+    + '</div></div>'
     + '<div class="unten">'
     + (zaehlen ? '<div class="reihe"><button type="button" class="neben" data-a="minus">−1</button><button type="button" class="neben" data-a="fertig">Fertig</button></div>' : '')
     + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'

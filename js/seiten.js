@@ -464,6 +464,7 @@ function menueSeite() {
       + schalter('tonPause', 'Ton „Pause“', 'Ein Satz ist geschafft')
       + schalter('tonEnde', 'Ton „Übung fertig“', 'Am Ende jeder Übung')
       + schalter('tonZaehl', 'Plong beim Zählen', 'Wenn im Takt gezählt wird')
+      + schalter('ansage', 'Ansagen', 'Nennt Übung, Pause und Seitenwechsel')
       + schalter('feuerwerk', 'Feuerwerk', 'Am Ende einer Einheit')
       + schalter('wach', 'Bildschirm anlassen', 'Während einer Einheit')
       + schalter('startbild', 'Startbild zeigen', 'Beim Öffnen der App')
