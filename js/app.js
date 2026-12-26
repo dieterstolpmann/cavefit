@@ -354,7 +354,7 @@ function werteAlleZurueck() {
   zeichne();
 }
 
-// Bilder: Figur 2 nimmt die Figur 1, fehlt auch die, steht „Bild folgt“
+// Bilder: Figur 2 nimmt die Figur 1, fehlt auch die, steht „Bild folgt“ (bei Touren ein Symbol)
 document.addEventListener('error', e => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.dataset.bild) return;
@@ -366,13 +366,15 @@ document.addEventListener('error', e => {
   }
   const platz = document.createElement('span');
   platz.className = img.className + ' ohne';
-  platz.textContent = 'Bild folgt';
+  // Touren haben ein Strichsymbol, solange ihre Zeichnung fehlt
+  if (img.dataset.bild.startsWith('tour-')) platz.innerHTML = sym('aktiv', 28);
+  else platz.textContent = 'Bild folgt';
   img.replaceWith(platz);
 }, true);
 
 // ---------- Daten sichern und laden ----------
 function datenSichern() {
-  const inhalt = JSON.stringify({ app: 'cavefit', version: 1, gesichert: new Date().toISOString(), daten: S() }, null, 2);
+  const inhalt = JSON.stringify({ app: 'cavefit', version: 1, gesichert: new Date().toISOString(), daten: S(), wege: wege() }, null, 2);
   if (huelleDa()) {
     return huelle('sicherungSpeichern', { name: 'cavefit-' + heuteISO() + '.json', inhalt })
       .then(a => { datenMeldung = 'Die Datei liegt unter ' + sauber((a && a.ort) || 'Downloads') + '.'; })
@@ -400,6 +402,7 @@ function dateiLaden(datei) {
     }
     store.daten = pruefung.daten;
     store.sichern();
+    wegeDazu(pruefung.wege);
     datenMeldung = 'Die Daten wurden geladen.';
     zeichne();
   };
@@ -531,7 +534,13 @@ function datenPruefen(text) {
     .map(x => ({ id: x.id, g: [0, 1, 2].includes(x.g) ? x.g : 0, titel: x.titel.slice(0, 100), kanal: String(x.kanal || '').slice(0, 60), min: Math.round(x.min), am: zeit(x.am) })) : (S().videoEigene || []);
   const tz = d.tour && typeof d.tour === 'object' ? d.tour : null;
   const tour = tz ? { rad: tz.rad === 'e' ? 'e' : 'bio', ziel: Object.fromEntries(Object.entries(tz.ziel || {}).filter(([k, m]) => Object.keys(TOUREN).includes(k) && zahl(m, 5, 600))) } : tourWahl();
-  return { ok: true, daten: { tour, einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
+  // Weglinien: nur zu vorhandenen Einträgen, nur Koordinaten
+  const ids = new Set([...verlauf, ...archiv].map(x => x.id));
+  const punktOk = p => Array.isArray(p) && zahl(p[0], -90, 90) && zahl(p[1], -180, 180);
+  const wegeNeu = Object.fromEntries(Object.entries(j.wege && typeof j.wege === 'object' ? j.wege : {})
+    .filter(([k, w]) => ids.has(k) && Array.isArray(w) && w.length > 1 && w.length <= 301 && w.every(punktOk)).slice(-100)
+    .map(([k, w]) => [k, w.map(p => [p[0], p[1], p[2] ? 1 : 0])]));
+  return { ok: true, wege: wegeNeu, daten: { tour, einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
 }
 
 // ---------- Start ----------

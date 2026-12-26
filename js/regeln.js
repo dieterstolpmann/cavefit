@@ -76,6 +76,8 @@ function ueber(id) {
 const alleUebungen = () => UEBUNGEN.map(eff);
 function vorgabe(u) {
   if (u.art === 'halten' && u.g < 4) return 20;
+  // einseitiges Dehnen: der Wert gilt für beide Seiten zusammen, also je Seite 30 Sekunden
+  if (u.g === 5 && u.seiten && u.art !== 'zaehlen') return 60;
   return { zeit: 30, halten: 30, zaehlen: 10, intervall: 60, atem: u.id === 'atmen' ? 60 : 30 }[u.art] || 30;
 }
 function schaetzung(art, wert) { return art === 'zaehlen' ? wert * 3 : wert; }
@@ -278,7 +280,7 @@ const istDehnen = id => id.startsWith('dehn-');
 function dehnenDazu(hinten, belegt, v, rang, passt) {
   const frei = alleUebungen().filter(u => istDehnen(u.id) && !belegt.includes(u.id) && !blockiert(u.id)).sort((a, b) => rang(a) - rang(b));
   for (const u of frei) {
-    const x = blockZeile(u.id, v, 2);
+    const x = blockZeile(u.id, v, u.seiten ? 1 : 2);
     if (!passt(x)) continue;
     hinten.splice(Math.max(0, hinten.length - 1), 0, x); belegt.push(u.id);
   }

@@ -1,6 +1,6 @@
 // Aktivitäten draußen: Spaziergang, Wanderung, Radtour. Starten, beenden, eintragen, ansehen.
 // Die laufende Tour liegt nur auf diesem Gerät (übersteht das Schließen der App), der fertige Eintrag im Verlauf.
-// Die Weglinie bleibt ebenfalls auf dem Gerät und gehört nicht zur Sicherung. Aufzeichnen: js/tour.js.
+// Die Weglinie bleibt ebenfalls auf dem Gerät; in die Sicherungsdatei geht sie mit. Aufzeichnen: js/tour.js.
 const TOUREN = {
   spazieren: { name: 'Spaziergang', minuten: [20, 30, 45, 60], ziel: 30, kmh: 4, nach: 'sitzen' },
   wandern: { name: 'Wanderung', minuten: [60, 90, 150, 240], ziel: 90, kmh: 4, nach: 'wandern', hm: true },
@@ -46,6 +46,11 @@ function wegSichern(id, punkte) {
   const ids = Object.keys(alle);
   ids.slice(0, Math.max(0, ids.length - 100)).forEach(k => delete alle[k]);
   try { localStorage.setItem(TOUR_WEGE, JSON.stringify(alle)); } catch (e) { /* dann ohne Weglinie */ }
+}
+// Weglinien aus einer geladenen Sicherung zu den vorhandenen dazunehmen
+function wegeDazu(neu) {
+  if (!neu || !Object.keys(neu).length) return;
+  try { localStorage.setItem(TOUR_WEGE, JSON.stringify(Object.assign(wege(), neu))); } catch (e) { speicherFehler(); }
 }
 // Die Weglinie ohne Kartenhintergrund: so geht nichts an einen Kartendienst
 function wegBild(punkte) {
