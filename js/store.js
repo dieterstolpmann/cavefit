@@ -1,4 +1,5 @@
-// Alle Daten bleiben auf diesem Gerät (Browser-Speicher, Schlüssel „cavefit.daten“). Kein Konto, nichts wird hochgeladen.
+// Alle Daten liegen im Browser-Speicher (Schlüssel „cavefit.daten“). Kein Konto. Nur wenn der Geräte-Abgleich eingeschaltet ist,
+// geht der Stand verschlüsselt an den Vermittler (js/sync.js). Der Abgleich hat einen eigenen Schlüssel „cavefit.abgleich“.
 // Verlaufseinträge bekommen eine Kennung (id): neue zufällig, alte aus Datum, Einheit, Werten und Reihenfolge (ohne Zufall),
 // damit dieselbe Einheit nach Sicherung und Wiederherstellung nicht doppelt auftaucht.
 function neueKennung() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -34,7 +35,7 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
 (function () {
   const SCHLUESSEL = 'cavefit.daten';
   const vorgabe = () => ({
-    einstellungen: { dauer: 10, ziel: 3, trainingstage: [0, 2, 4], pause: 10, satzpause: 10, erholung: 10, zaehlweise: 'tippen', aufwaermen: true,
+    einstellungen: { dauer: 10, ziel: 3, trainingstage: [0, 2, 4], pause: 10, satzpause: 10, erholung: 10, zaehlweise: 'tippen', umsetzen: 5, aufwaermen: true,
       ton: true, tonLos: true, tonPause: true, tonEnde: true, tonZaehl: true, ansage: false, feuerwerk: true, wach: true, startbild: true, youtube: true, figur: 'frau', meiden: [], ignoriert: [], name: '', nameGefragt: false,
       lautstaerke: 60, trainingsziel: 'keins', maxUebungen: 5, belastung: { knien: 'ok', springen: 'ok', haende: 'ok', fuss: 'ok', einbein: 'ok', hocke: 'ok' }, belastungGefragt: false, favoriten: [] },
     verlauf: [],    // { id, datum, einheit, sekunden, stimmung, urteil, uebungen: [{ id, wert }] }
@@ -52,21 +53,32 @@ function saubererName(x) { return String(x).replace(/[\u0000-\u001f\u007f]/g, ''
     tour: { ziel: {}, rad: 'bio' }, // Aktivität: Zielminuten je Art, Fahrrad oder E-Bike
     werteSnap: null // Stand vor „Alle Werte auf Standard“ (zum Rückgängigmachen): { anpassung, stufen, einmal, einst }
   });
-  let daten = vorgabe();
+  let daten = vorgabe(), kaputt = false;
   try {
     const gespeichert = JSON.parse(localStorage.getItem(SCHLUESSEL));
     if (gespeichert && typeof gespeichert === 'object') {
       daten = Object.assign(vorgabe(), gespeichert);
       daten.einstellungen = Object.assign(vorgabe().einstellungen, gespeichert.einstellungen || {});
     }
-  } catch (e) { /* kein Speicher oder beschädigt: mit Vorgaben starten */ }
+  } catch (e) { kaputt = true; /* kein Speicher oder beschädigt: mit Vorgaben starten, der Abgleich bleibt aus */ }
   daten.verlauf = verlaufKennungen(Array.isArray(daten.verlauf) ? daten.verlauf : []);
   daten.archiv = verlaufKennungen(Array.isArray(daten.archiv) ? daten.archiv : []);
 
+  // Nach „Alles löschen“ (auch in einem anderen Fenster) darf nichts mehr geschrieben werden
+  let gesperrt = false;
+  window.addEventListener('storage', e => {
+    if ([SCHLUESSEL, 'cavefit-test.daten'].includes(e.key) && e.newValue === null) { gesperrt = true; location.reload(); }
+  });
+
   window.store = {
     daten,
+    kaputt,
+    sperren() { gesperrt = true; },
     sichern() {
+      if (gesperrt) return;
       try { localStorage.setItem(SCHLUESSEL, JSON.stringify(store.daten)); } catch (e) { speicherFehler(); }
+      // Der Geräte-Abgleich hört mit und prüft selbst, ob sich etwas wirklich geändert hat
+      window.dispatchEvent(new Event('gesichert'));
     },
     vorgabe
   };

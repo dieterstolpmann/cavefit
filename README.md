@@ -2,7 +2,7 @@
 
 **Fitness zu Hause**: sanfte Einheiten mit Timer und Zähler, ohne Studio und fast ohne Geräte. Eine Web-App der CAVE-Familie.
 
-Entwicklungsversion (0.2.0). Nur Deutsch.
+Entwicklungsversion (0.20.0). Nur Deutsch.
 
 - **Heute**: „Los geht’s“ startet den Plan des Tages oder die Standardeinheit zur eingestellten Dauer (5, 10, 15 oder 20 Minuten). Aufwärmen und Ausklingen sind einstellbar.
 - **Übungen**: alle Übungen mit Erklärung und „Darauf achten“, eigene Übungen, fertige Programme mit fester Dauer, Dehnen.
@@ -10,6 +10,10 @@ Entwicklungsversion (0.2.0). Nur Deutsch.
 - **Befinden**: Muskelkater oder Schmerz je Körperstelle, dann wählt die App für heute eine andere Übung.
 - **Name**: beim ersten Start erfragt (überspringbar), im Menü änderbar.
 - **Menü**: Einstellungen, Figur (Frau 1, Mann 1, Frau 2, Mann 2), Hilfe, Daten sichern und laden, Quellen und Lizenzen.
+- **Geräte-Abgleich** (unter „Daten und Info“, standardmäßig aus): Der Stand kann verschlüsselt zwischen eigenen Geräten geteilt werden, über den CAVEcast-Vermittler. Ein Gerät richtet ihn ein, die anderen koppeln sich mit einem Code. Gelöschte Einheiten kommen nicht zurück.
+- **Alles löschen** (unten auf „Daten sichern und laden“): setzt CAVEfit auf diesem Gerät auf den Stand des ersten Starts zurück, nach Sicherung und zweiter Nachfrage.
+- **Testmodus** (unter „Daten und Info“): arbeitet mit einer Kopie der Daten, die echten Daten bleiben unberührt. Der Geräte-Abgleich ruht dabei.
+- **Seitenwechsel**: Bei Übungen mit Seitenwechsel gibt es zwischen den Seiten eine Pause „Seite wechseln“ (Einstellung, Standard 5 Sekunden, 0 schaltet sie aus).
 
 Alle Daten bleiben auf dem Gerät (Browser-Speicher). Kein Konto, keine Werbung. Installierbar als App und offline nutzbar; nur die YouTube-Videos samt Vorschaubildern brauchen Netz (diese lädt die App von Google, sobald Videos angezeigt werden).
 
@@ -24,6 +28,8 @@ Kein Bauschritt, reines HTML, CSS und JavaScript. Zum Ausprobieren `Starten.bat`
 - `js/regeln.js` – Ersatzübungen, Stufen, Länge der Einheiten, Heute
 - `js/ablauf.js` – Ablauf im Vollbild (Timer, Zähler, Abschluss)
 - `js/seiten.js`, `js/app.js` – Seiten, Ereignisse, Sicherung
+- `js/store.js` – Speicher (Schlüssel „cavefit.*“), Sicherung; `js/testmodus.js` leitet im Testmodus alle Schlüssel auf die Kopie „cavefit-test.*“ um
+- `js/sync.js` – Geräte-Abgleich (Mischregel, Koppeln, verschlüsselte Übertragung über den Vermittler). Tests: `Scripts/test_abgleich.mjs`, `Scripts/test_testmodus.mjs` im Werkstatt-Ordner
 - `js/geruest.js`, `css/geruest.css` – gemeinsames Gerüst aller Apps (Kopie aus dem Ordner „App-Aussehen“)
 
 Neue Übungsbilder: Im Werkstatt-Ordner entstehen sie als `<id>-<figur>.jpg`. Mit

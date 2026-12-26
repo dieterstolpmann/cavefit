@@ -184,12 +184,30 @@ function schwieriger(id, d) {
 }
 
 // Eine Übung als Schritte: Vorlauf, dann je Durchgang die Übung, dazwischen die Pause, am Ende bei Bedarf die Erholung.
+// Zeit zum Umsetzen zwischen den Seiten einer Übung mit Seitenwechsel (0 = aus, wie bisher)
+const UMSETZEN = [0, 3, 5, 10];
+const umsetzZeit = () => (UMSETZEN.includes(E().umsetzen) ? E().umsetzen : 5);
+// Seitenübung mit Umsetzen: erste Seite, Abschnitt „Seite wechseln“, zweite Seite. Zeit und Wiederholungen werden geteilt.
+function seitenSchritte(u, w, r, um) {
+  // wert gilt für diesen Teil, ganz für den ganzen Satz (beide Seiten)
+  const zaehl = u.art === 'zaehlen', basis = { id: u.id, art: u.art, ganz: w.wert, nr: r, n: w.saetze };
+  const dur = schaetzung(u.art, w.wert);
+  const c1 = zaehl ? Math.ceil(w.wert / 2) : 0, c2 = zaehl ? w.wert - c1 : 0;
+  const erste = zaehl ? Object.assign({}, basis, { typ: 'uebung', wert: c1, dur: schaetzung('zaehlen', c1), teil: 1 })
+    : Object.assign({}, basis, { typ: 'uebung', wert: Math.floor(dur / 2), dur: Math.floor(dur / 2), teil: 1 });
+  const zweite = zaehl ? Object.assign({}, basis, { typ: 'uebung', wert: c2, dur: schaetzung('zaehlen', c2), teil: 2 })
+    : Object.assign({}, basis, { typ: 'uebung', wert: dur - Math.floor(dur / 2), dur: dur - Math.floor(dur / 2), teil: 2 });
+  return [erste, { typ: 'pause', id: u.id, dur: um, umsetzen: true }, zweite];
+}
 function schritteVon(x) {
   const u = ueber(x.id);
   const w = werteVon(u, x);
   const s = [{ typ: 'bereit', id: u.id, dur: w.vor, statt: x.statt || '' }];
+  // Umsetzen nur bei Seitenübungen, die sich teilen lassen (Zählen: mindestens 2 Wiederholungen)
+  const um = u.seiten && (u.art !== 'zaehlen' || w.wert >= 2) ? umsetzZeit() : 0;
   for (let r = 1; r <= w.saetze; r++) {
-    s.push({ typ: 'uebung', id: u.id, art: u.art, seiten: u.seiten, wert: w.wert, dur: schaetzung(u.art, w.wert), nr: r, n: w.saetze });
+    if (um) s.push(...seitenSchritte(u, w, r, um));
+    else s.push({ typ: 'uebung', id: u.id, art: u.art, seiten: u.seiten, wert: w.wert, dur: schaetzung(u.art, w.wert), nr: r, n: w.saetze });
     if (r < w.saetze && w.pause) s.push({ typ: 'pause', id: u.id, dur: w.pause });
   }
   if (w.ende) s.push({ typ: 'pause', id: u.id, dur: w.ende, ende: true });

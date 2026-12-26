@@ -25,7 +25,7 @@ const karte = x => '<div class="karte">' + x + '</div>';
 const ab = x => '<h3 class="ab">' + x + '</h3>';
 const text = x => '<div class="text">' + x + '</div>';
 const fuss = x => '<p class="fuss">' + x + '</p>';
-const appFuss = () => '<p class="fuss einzeile">2026 by Dieter Stolpmann with Claude Code · v' + MARKE.version + '</p>';
+const appFuss = () => '<p class="fuss einzeile">2026 by Dieter Stolpmann with Claude Code · ' + versionText() + '</p>';
 // Zeile, die zu einer Seite führt
 const zeile = (seite, icon, titel, unter, arg) => '<button type="button" class="zeile" data-a="gehe" data-seite="' + seite + '"'
   + (arg !== undefined ? ' data-arg="' + sauber(arg) + '"' : '') + '>' + sym(icon) + '<span class="m"><b>' + titel + '</b>'
@@ -92,7 +92,9 @@ function abfolge(u) {
   const schritte = schritteVon(x), offen = zahnradOffen === u.id;
   const zeilen = schritte.map(s => {
     const [phase, name, menge] = s.typ === 'bereit' ? ['bereit', 'Vorbereiten', s.dur + ' s']
-      : s.typ === 'pause' ? [s.ende ? 'erholung' : 'ruhe', s.ende ? 'Erholung am Ende' : 'Pause', s.dur + ' s'] : ['aktiv', s.n > 1 ? 'Satz ' + s.nr : 'Üben', s.wert + einheit];
+      : s.typ === 'pause' ? [s.ende ? 'erholung' : 'ruhe', s.umsetzen ? 'Seite wechseln' : s.ende ? 'Erholung am Ende' : 'Pause', s.dur + ' s']
+      : s.teil ? ['aktiv', (s.teil === 1 ? 'Erste' : 'Zweite') + ' Seite' + (s.n > 1 ? ' (Satz ' + s.nr + ')' : ''), s.wert + einheit]
+      : ['aktiv', s.n > 1 ? 'Satz ' + s.nr : 'Üben', s.wert + einheit];
     return '<li class="' + phase + '"><span>' + name + '</span><b>' + menge + '</b></li>';
   }).join('');
   return '<div class="abzeile">' + ab('Abfolge') + '<button type="button" class="rund" data-a="zahnrad" data-arg="' + sauber(u.id) + '" aria-expanded="' + offen + '" aria-label="Werte festlegen oder ignorieren" title="Werte festlegen oder ignorieren">' + SYM_ZAHNRAD + '</button></div>'
@@ -154,7 +156,7 @@ function vorschauZeilen(schritte) {
     const ues = [];
     for (let j = idx + 1; j < schritte.length && schritte[j].typ !== 'bereit'; j++) if (schritte[j].typ === 'uebung') ues.push(schritte[j]);
     const e = ues[0] || {};
-    const menge = (e.n > 1 ? e.n + ' × ' : '') + e.wert + (e.art === 'zaehlen' ? ' Wdh.' : ' s');
+    const menge = (e.n > 1 ? e.n + ' × ' : '') + (e.ganz || e.wert) + (e.art === 'zaehlen' ? ' Wdh.' : ' s');
     const u = ueber(b.id);
     const bild = u.eigen ? '<span class="klein eigen-kachel">' + sym('stern', 20) + '</span>' : figurBild(u, 'klein');
     const weg = streichen[u.id];
@@ -241,7 +243,7 @@ function heuteSeite() {
   return ['Heute', WTAGE[tag] + ', ' + deutschDatum(heuteISO()),
     ab('Befinden') + karte('<div class="mitx">' + zeile('befinden', 'herz', 'Wie geht’s dir heute?', (info.length ? info.join(' · ') + stand : 'Muskelkater oder Schmerzen angeben'))
       + '<button type="button" class="chip-gut" data-a="alles-gut">Alles gut</button></div>')
-    + umzugHinweis()
+    + apkHinweis() + umzugHinweis()
     + tourHinweis()
     + heuteGeschafft()
     + folgeWahlLeiste()
@@ -451,6 +453,7 @@ function menueSeite() {
       + auswahl('Pause', 'Zwischen den Sätzen, wenn die Übung nichts Eigenes hat', 'set', 'satzpause', PAUSEN.map(s => [s, s + ' s']))
       + auswahl('Erholung', 'Nach jeder Übung, wenn sie nichts Eigenes hat', 'set', 'erholung', [0, ...PAUSEN].map(s => [s, s + ' s']))
       + auswahl('Wiederholungen zählen', 'Wie bei Kniebeugen und Ähnlichem', 'set', 'zaehlweise', [['tippen', 'Tippen'], ['takt', 'Takt']])
+      + auswahl('Seite wechseln', 'Zeit zum Umsetzen bei Übungen mit Seitenwechsel', 'set', 'umsetzen', [[0, 'Keine'], [3, '3 s'], [5, '5 s'], [10, '10 s']])
       + schalter('aufwaermen', 'Aufwärmen und Ausklingen', 'In jeder Einheit, zählt zur Übungszeit')
       + schalter('ton', 'Töne', 'Alle Signale ein oder aus')
       + lautstaerke
@@ -466,27 +469,118 @@ function menueSeite() {
       + rueck)
     + klapp('einschraenkungen', 'Einschränkungen', '„Schonen“ lässt Übungen aus, „Beeinträchtigt“ macht sie leichter', einschr)
     + ab('Übungswerte') + karte(werte)
-    + klapp('daten', 'Daten und Info', 'Sichern, Was ist neu, Quellen', zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
+    + klapp('daten', 'Daten und Info', 'Sichern, Abgleich, Was ist neu, Quellen', zeile('daten', 'daten', 'Daten sichern und laden', 'Verlauf und Einstellungen als Datei')
+      + zeile('abgleich', 'daten', 'Geräte-Abgleich', abgleich.an() ? 'Eingeschaltet' : 'Ausgeschaltet, standardmäßig')
       + zeile('neu', 'neu', 'Was ist neu') + zeile('quellen', 'quelle', 'Quellen und Lizenzen') + zeile('ueber', 'info', 'Über die App')
       + '<button type="button" class="zeile" data-a="pruefen">' + sym('info') + '<span class="m"><b>Debug</b><small>Alle Übungen Bild für Bild durchklicken</small></span>' + sym('pfeil', 18) + '</button>')
     + ab('Weitere Apps') + karte('<a class="zeile" href="https://dieterstolpmann.github.io/" target="_blank" rel="noopener">' + sym('stern')
       + '<span class="m"><b>Alle Apps</b><small>Alle Apps der CAVE-Familie auf einer Seite</small></span>' + sym('pfeil', 18) + '</a>')];
 }
+// Geräte-Abgleich: Seite im Menü. Die Logik steckt in js/sync.js, hier nur Anzeige und Texte.
+let abgleichMeldung = '';
+const abgleichFehler = {
+  testmodus: 'Im Testmodus ist der Geräte-Abgleich pausiert. Beende den Testmodus, dann geht es.',
+  alt: 'Der Vermittler ist noch auf einer älteren Fassung.',
+  speicher: 'Der Vermittler hat gerade keinen Speicher frei.',
+  schluessel: 'Der Zugang zum Vermittler stimmt nicht (mehr). Prüfe den Code oder den Zugang aus CAVEcast.',
+  voll: 'Das Tageskontingent des Vermittlers ist aufgebraucht. Morgen geht es weiter.',
+  netz: 'Kein Netz, oder der Vermittler antwortet nicht. Es wird später erneut versucht.',
+  unlesbar: 'Der Stand im Netz lässt sich nicht lesen. Er wurde nicht verändert, auf diesem Gerät ist alles wie vorher.',
+  nochNicht: 'Der Vermittler hat noch nichts. Es wird später erneut versucht.',
+  vermittler: 'Zuerst einen Zugang zum Vermittler eintragen: „Zugang aus CAVEcast übernehmen“ oder einen Code einfügen.',
+  kaputt: 'Die gespeicherten Daten auf diesem Gerät sind beschädigt. Der Abgleich bleibt aus, damit nichts überschrieben wird.',
+  geloescht: 'Die Kopie im Netz wurde auf einem anderen Gerät gelöscht. Der Abgleich ist hier ausgeschaltet, deine Daten bleiben.',
+  gesperrt: 'Der Abgleich ist gestoppt, weil die Daten gelöscht wurden.'
+};
+const abgleichText = k => abgleichFehler[k] || 'Das hat nicht geklappt (' + k + '). Es wird später erneut versucht.';
+function abgleichSeite() {
+  const st = abgleich.stand(), an = abgleich.an();
+  const zeitpunkt = st.ok ? new Date(st.ok).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  let h = karte(text('<p>' + (an ? 'Eingeschaltet' + (zeitpunkt ? '. Zuletzt abgeglichen: ' + zeitpunkt : '') + '.' : 'Ausgeschaltet. Standardmäßig ist der Abgleich aus.') + '</p>'
+    + (an && st.fehler ? '<p><b>' + abgleichText(st.fehler) + '</b></p>' : '')));
+  if (st.hinweis === 'geloescht') h += karte(text('<p><b>' + abgleichFehler.geloescht + '</b></p>')) + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-hinweis-weg">Verstanden</button></div>';
+  if (abgleichMeldung) h += karte(text('<p role="status">' + abgleichMeldung + '</p>'));
+  if (an) {
+    h += '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-jetzt">Jetzt abgleichen</button>'
+      + '<button type="button" class="neben" data-a="abgleich-aus">Ausschalten</button></div>';
+    h += ab('Mein zweites Gerät') + karte(text('<p>Für deine eigenen Geräte (Handy, Tablet, Android-App). Der Code enthält dein Profil: nicht an andere weitergeben.</p>')
+      + '<textarea class="eingabe" id="code-geraet" readonly rows="3">' + abgleich.codeGeraet() + '</textarea>')
+      + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-kopieren" data-arg="code-geraet">Code kopieren</button></div>';
+    h += ab('Für eine andere Person') + karte(text('<p>Nur der Zugang zum Vermittler, <b>ohne</b> dein Profil. Die Person richtet damit auf einem Gerät ohne eigene Daten ihr eigenes Profil ein.</p>')
+      + '<textarea class="eingabe" id="code-person" readonly rows="3">' + abgleich.codePerson() + '</textarea>')
+      + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-kopieren" data-arg="code-person">Code kopieren</button></div>';
+  } else {
+    if (abgleich.vermittlerDa()) {
+      h += karte(text('<p>Dieses Gerät hat deine Daten und legt das Profil an. Danach kannst du mit dem Code „Mein zweites Gerät“ weitere Geräte koppeln.</p>'))
+        + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-an">Abgleich einschalten</button></div>';
+    } else {
+      h += karte(text('<p>Es gibt noch keinen Zugang zum Vermittler. Den kannst du aus CAVEcast übernehmen (dort auf diesem Gerät eingerichtet) oder über einen Code einfügen.</p>'))
+        + '<div class="knoepfe"><button type="button" class="neben" data-a="abgleich-cavecast">Zugang aus CAVEcast übernehmen</button></div>';
+    }
+    h += ab('Code einfügen') + karte(text('<p>Hier den Code oder den Link einfügen, den du auf deinem anderen Gerät siehst.</p>')
+      + '<input class="eingabe" id="abgleichcode" type="text" autocomplete="off" placeholder="Code oder Link einfügen">')
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="abgleich-koppeln">Koppeln</button></div>';
+  }
+  h += ab('Was wohin geht') + karte(text('<p>Ist der Abgleich eingeschaltet, geht dein Stand verschlüsselt an den Vermittler (Cloudflare) und kommt nur auf deinen eigenen Geräten wieder an. Der Vermittler kann ihn nicht lesen. Es gehen Name, Einstellungen, Einschränkungen, Wochenplan, Verlauf, Befinden und eigene Übungen mit. Gerätesachen wie Töne, Lautstärke, Startbild oder Erinnerungen bleiben auf jedem Gerät, wie es ist.</p>'
+    + '<p><small>Eine gelöschte Einheit bleibt gelöscht, auch wenn das andere Gerät sie noch hat.</small></p>'));
+  return ['Geräte-Abgleich', 'Zwischen deinen Geräten', h];
+}
+// Testmodus: Kopie der Daten zum Ausprobieren (Schalter in js/testmodus.js)
+function testKarte() {
+  const an = !!(window.testmodus && testmodus.an());
+  return ab('Testmodus') + karte(text(an
+    ? '<p><b>Testmodus ist an.</b> Du probierst mit einer Kopie deiner Daten. Deine echten Daten bleiben unberührt. Sichern und Laden betreffen die Testdaten. Der Geräte-Abgleich ruht, es geht nichts ins Netz. Geplante Erinnerungen bleiben die deiner echten Daten.</p>'
+    : '<p>Der Testmodus legt eine Kopie deiner aktuellen Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt. Im Testmodus ruht der Geräte-Abgleich, es geht nichts ins Netz.</p>'))
+    + '<div class="knoepfe">' + (an
+      ? '<button type="button" class="gross" data-a="testmodus-aus">Testmodus beenden</button><button type="button" class="neben" data-a="testmodus-neu">Kopie neu anlegen</button>'
+      : '<button type="button" class="gross" data-a="testmodus-an">Testmodus einschalten</button>') + '</div>';
+}
 function datenSeite() {
   return ['Daten sichern und laden', 'Auf diesem Gerät',
-    karte(text('<p>Name, Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
+    testKarte() + karte(text('<p>Name, Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
       + '<p><small>Die Datei enthält keine Konten. Sie enthält deinen Namen, deine Einheiten, die aufbewahrte Statistik und deine Einstellungen.</small></p>'))
     + '<div class="knoepfe"><button type="button" class="gross" data-a="daten-sichern">Daten sichern</button>'
     + '<button type="button" class="neben" data-a="daten-laden">Daten laden</button>'
     + '<input type="file" id="datei" accept="application/json,.json" hidden></div>'
-    + (datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '')];
+    + (datenMeldung ? karte(text('<p role="status">' + datenMeldung + '</p>')) : '')
+    + ab('Endgültig') + loeschKarte()];
+}
+// „Alles löschen“: erst Sicherung anbieten, dann ausdrücklich nachfragen (kein Rückgängig)
+let loeschStufe = 0;
+function loeschKarte() {
+  const test = !!(window.testmodus && testmodus.an());
+  const warnung = test
+    ? '<p><b>Alles löschen</b> löscht im Testmodus nur die Testkopie. Deine echten Daten bleiben unberührt. Das lässt sich nicht rückgängig machen.</p>'
+    + '<p><small>Gespeicherte Sicherungsdateien bleiben erhalten. Andere Apps auf diesem Gerät bleiben unberührt.</small></p>'
+    : '<p><b>Alles löschen</b> setzt CAVEfit auf diesen Stand zurück wie beim ersten Start: Name, Verlauf, Pläne, Einstellungen, Befinden, Touren und Erinnerungen sind dann weg. Das lässt sich nicht rückgängig machen.</p>'
+    + '<p><small>Gespeicherte Sicherungsdateien bleiben erhalten. Andere Apps auf diesem Gerät (CAVEcast, CAVEplanner) bleiben unberührt.</small></p>';
+  if (loeschStufe === 0) {
+    return karte(text(warnung)) + '<div class="knoepfe"><button type="button" class="neben" data-a="loesch-stufe" data-arg="1">Alles löschen …</button></div>';
+  }
+  if (loeschStufe === 1) {
+    return karte(text(warnung + '<p>Willst du die Daten vorher sichern?</p>'))
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="daten-sichern">Erst Daten sichern</button>'
+      + '<button type="button" class="neben" data-a="loesch-stufe" data-arg="2">Weiter zum Löschen</button>'
+      + '<button type="button" class="neben" data-a="loesch-stufe" data-arg="0">Abbrechen</button></div>';
+  }
+  if (abgleich.an()) {
+    return karte(text(warnung + '<p>Der Geräte-Abgleich ist eingeschaltet. Wähle, was mit der Kopie im Netz passiert.</p>'
+      + '<p><small>„Nur dieses Gerät“: Die Kopie im Netz und deine anderen Geräte bleiben. „Auch die Kopie im Netz“: Die anderen Geräte behalten ihre Daten, schalten den Abgleich aus und laden nichts wieder hoch.</small></p>'))
+      + '<div class="knoepfe"><button type="button" class="gross" data-a="loesch-nur">Nur dieses Gerät löschen</button>'
+      + '<button type="button" class="neben" data-a="loesch-netz">Auch die Kopie im Netz löschen</button>'
+      + '<button type="button" class="neben" data-a="loesch-stufe" data-arg="0">Abbrechen</button></div>';
+  }
+  return karte(text(warnung)) + '<div class="knoepfe"><button type="button" class="gross" data-a="loesch-nur">Endgültig alles löschen</button>'
+    + '<button type="button" class="neben" data-a="loesch-stufe" data-arg="0">Abbrechen</button></div>';
 }
 function hilfeSeite() {
   return ['Hilfe', 'So geht es, Tipps, Gesundheit', texte([
     ['So geht es', 'Tippe auf „Los geht’s“. Die App zeigt eine Übung nach der anderen mit Zeituhr. Du kannst jederzeit pausieren, eine Übung überspringen oder die Einheit abbrechen. Mit dem × bei „Heute dran“ lässt du eine Übung nur heute oder dauerhaft weg (5 Sekunden lang mit ↻ rückgängig); auf der Seite einer Übung kannst du über das Zahnrad neben „Abfolge“ eigene Werte eintragen oder sie ignorieren, mit dem Plus in eine eigene Sequenz legen und mit dem Dreieck einzeln starten. Sequenzen wählst du oben auf „Heute“; dort lassen sie sich auch durch Ziehen umsortieren (am Handy kurz halten). Die Reihenfolge der Übungen änderst du auf der Seite der Sequenz durch Ziehen an ≡. Unter „Alle Übungen“ kommst du in einer Übung durch Wischen nach links oder rechts (am PC mit den Pfeiltasten) zur nächsten oder vorherigen. Liegt ein Finger auf dem Display, steht die Übung, bis du loslässt. Tippst du auf Bild oder Titel, hält die App an und zeigt die Erklärung. Töne und Feuerwerk stellst du im Menü ein.'],
-    ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt.'],
+    ['Testmodus', 'Unter „Daten und Info“ schaltest du den Testmodus ein. Er arbeitet mit einer Kopie deiner Daten, oben steht dann ein Hinweis. Deine echten Daten bleiben unberührt, Sichern und Laden und „Alles löschen“ betreffen nur die Kopie. Mit „Beenden“ kommst du zu deinen echten Daten zurück, die Kopie bleibt erhalten. „Kopie neu anlegen“ holt die aktuellen echten Daten erneut in die Kopie.'],
+    ['Timer und Zähler', 'Jede Übung bringt ihren passenden Timer mit: Zeit, Halten oder Seitenwechsel, Intervall oder Atemtakt. Wiederholungen zählst du durch Tippen oder im Takt. Bei Übungen mit Seitenwechsel folgt zwischen beiden Seiten eine Pause „Seite wechseln“ mit Countdown (Einstellung im Menü, Standard 5 Sekunden, auch aus). Die Zeit zählt nicht zur Übungszeit.'],
     ['Etwas eintragen', 'Unter „Etwas gemacht? Eintragen“ auf „Heute“ hältst du alles Spontane fest: Gartenarbeit, Schwimmen, Tanzen, eine Tour ohne gestartete Uhr oder eine einzelne Übung zwischendurch. Erst antippen, was es war, dann die Minuten.'],
     ['Fortschritt', 'Der Kalender zeigt, an welchen Tagen du in Bewegung warst. Tippe einen Tag oder einen Eintrag an, um ihn anzusehen oder zu löschen. Darunter stehen Meilensteine, Bestwerte und deine Wochen.'],
+    ['Geräte-Abgleich und Alles löschen', 'Im Menü unter „Daten und Info“ richtest du den Geräte-Abgleich ein: Ein Gerät legt ihn an, die anderen koppeln sich mit dem Code „Mein zweites Gerät“. Für eine andere Person gibt es einen eigenen Code ohne dein Profil. Gelöschte Einheiten kommen nicht zurück. „Alles löschen“ steht unten unter „Daten sichern und laden“: Es setzt CAVEfit auf diesem Gerät zurück, nach einer Sicherung und einer zweiten Nachfrage. Mit „Auch die Kopie im Netz löschen“ werden auch die anderen Geräte abgekoppelt.'],
     ['Android-App', 'Für Android gibt es CAVEfit auch als App (Menü, „Android-App installieren“). Sie kann an Trainingstage erinnern und Touren auch bei gesperrtem Handy aufzeichnen. Deine Daten ziehst du mit „Daten sichern und laden“ um.'],
     ['Aktivität', 'Unter „Aktivität“ startest du einen Spaziergang, eine Wanderung oder eine Radtour (Fahrrad oder E-Bike) mit einer Zielzeit. Beim Beenden trägst du ein, wie lange und wie weit es war, die Zeit ist schon ausgefüllt. Du kannst auch nachträglich eintragen. Eine Tour zählt für den Tag wie eine Einheit.'],
     ['Weg aufzeichnen', 'Mit „Starten und Weg aufzeichnen“ misst die App Strecke und Weg. '
@@ -506,7 +600,9 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']])];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.20.0</b></p><ul><li>Neu im Menü unter „Daten und Info“: Geräte-Abgleich. Dein Stand (Einstellungen, Verlauf, Wochenplan, Übungen, Befinden) kann zwischen deinen Geräten geteilt werden. Standardmäßig ist er aus.</li><li>Ein Gerät richtet den Abgleich ein, die anderen koppeln sich mit einem Code. Für eine andere Person gibt es einen eigenen Code ohne dein Profil.</li><li>Gelöschte Einheiten kommen nicht zurück.</li><li>Unten auf „Daten sichern und laden“: „Alles löschen“. Es setzt CAVEfit auf diesem Gerät zurück (wie beim ersten Start), nach Sicherung und zweiter Nachfrage. Gespeicherte Sicherungsdateien bleiben erhalten.</li><li>Übungen mit Seitenwechsel: Zwischen den Seiten gibt es eine Pause „Seite wechseln“ (Einstellung „Seite wechseln“ im Menü, Standard 5 Sekunden, auch 0 für das alte Verhalten).</li><li>Neu unter „Daten und Info“: Testmodus. Er legt eine Kopie deiner Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt, und der Geräte-Abgleich ruht. Oben steht dann ein Hinweis „Testmodus“, mit „Beenden“ und „Kopie neu anlegen“.</li><li>Android-App: Unten steht die Version der Seite und die Version der App („App 1.0“).</li></ul>'
+    + '<p><b>Version 0.19.3</b></p><ul><li>Die Schrift hat jetzt die Farbe der jeweiligen Phase: in der „Abfolge“ einer Übung, beim Anpassen (Zahnrad) und in den Einstellungen bei Vorbereitung, Pause und Erholung.</li><li>Android-App: Gibt es eine neue Fassung, sagt die App es auf „Heute“.</li></ul>'
+    + '<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
     + '<p><b>Version 0.19.1</b></p><ul><li>„Fortschritt“: Der Wochenschnitt zählt nur die Wochen, seit du die App nutzt.</li></ul>'
     + '<p><b>Version 0.19.0</b></p><ul><li>„Etwas gemacht? Eintragen“ auf „Heute“: Gartenarbeit, Schwimmen, Tanzen und mehr, oder eine Übung zwischendurch.</li><li>„Heute“ zeigt, was du an dem Tag schon geschafft hast.</li><li>„Fortschritt“ neu: Monatskalender mit allen Einträgen, Meilensteine und Bestwerte.</li><li>CAVEfit als Android-App: Erinnerungen und Aufzeichnung bei gesperrtem Handy (Menü).</li><li>Wird eine Tour vergessen, fragt die App nach der echten Dauer.</li><li>Einseitige Dehnübungen gehen jetzt nacheinander über beide Seiten, mit „Seite wechseln“ und gespiegeltem Bild.</li></ul>'
     + '<p><b>Version 0.18.0</b></p><ul><li>Neuer Hauptpunkt „Aktivität“: Spaziergang, Wanderung und Radtour (Fahrrad oder E-Bike) mit Zielzeit starten und beim Beenden eintragen, wie lange und wie weit.</li><li>Auf Wunsch zeichnet die App den Weg auf, solange sie offen und der Bildschirm an ist. Für die Tasche gibt es einen abgedunkelten Bildschirm.</li><li>Nach einer längeren oder anstrengenden Tour schont die App am nächsten Tag die Beine.</li></ul>'
@@ -546,7 +642,7 @@ function quellenSeite() {
     ['Videos', 'Die Videos und ihre Vorschaubilder gehören den jeweiligen Kanälen auf YouTube. Sie werden nicht in der App gespeichert und nicht fachlich geprüft.'],
     ['Symbole', 'Die Linien-Symbole sind selbst gezeichnet. App-Bild: wie die Bilder oben, mit Google Gemini erstellt.'],
     ['Technik', 'Reine Web-App ohne fremde Bibliotheken. Der Quelltext steht unter der MIT-Lizenz (Datei LICENSE).'],
-    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Ausnahme Videos: Sobald dir Videos angezeigt werden (auf „Heute“ oder auf der Videoseite), kommen die Vorschaubilder von YouTube, also von Google. Beim Öffnen eines Videos und beim Hinzufügen eines eigenen Links wird YouTube ebenfalls gefragt.']])];
+    ['Datenschutz', 'Kein Konto, keine Werbung, keine Weitergabe. Name, Verlauf, Stimmung, Einstellungen und die aufbewahrte Statistik bleiben auf diesem Gerät. Nur wenn du den Geräte-Abgleich einschaltest, gehen sie verschlüsselt an einen Vermittler (Cloudflare) und kommen nur auf deinen eigenen Geräten wieder an. Ausnahme Videos: Sobald dir Videos angezeigt werden (auf „Heute“ oder auf der Videoseite), kommen die Vorschaubilder von YouTube, also von Google. Beim Öffnen eines Videos und beim Hinzufügen eines eigenen Links wird YouTube ebenfalls gefragt.']])];
 }
 function ueberSeite() {
   return ['Über die App', 'CAVEfit ' + MARKE.version, karte('<div class="appkarte"><img src="img/icon-512.png" alt=""><span><b>CAVEfit</b><small>Version ' + MARKE.version + '</small></span></div>'

@@ -8,6 +8,8 @@
     return d;
   };
   let letzter = JSON.stringify(S()), bedient = false, gemerkt = false, feld = '', taste = '', uhr = 0, offen = null;
+  // Solange „Rückgängig“ angeboten wird, mischt der Geräte-Abgleich nicht ein (sonst würde der Rücksprung ihn überschreiben)
+  window.meldungOffen = () => !!offen;
 
   // Nur was gerade angetippt wurde, wird gemeldet, nicht was die App von selbst speichert.
   ['click', 'change', 'pointerup', 'keydown', 'submit'].forEach(art => document.addEventListener(art, e => {

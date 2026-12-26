@@ -146,8 +146,13 @@ td { text-align:right; }
 .ablauf[data-atem="ein"] .ring { transform:scale(1); transition:transform 4s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .ablauf[data-atem] .ring { transform:none; transition:none; } }
 .abfolge { list-style:none; margin:0; padding:.5rem 0; }
-.abfolge li { display:flex; justify-content:space-between; gap:.6rem; padding:.25rem .6rem; margin:.2rem 0; border-radius:8px; border-left:6px solid var(--phase); background:color-mix(in srgb, var(--phase) 18%, transparent); }
-.abfolge .bereit { --phase:#b9ad97; } .abfolge .ruhe { --phase:#ecb52f; } .abfolge .erholung { --phase:#9a86d6; } .abfolge .aktiv { --phase:#4c9a5b; }
+.abfolge li { display:flex; justify-content:space-between; gap:.6rem; padding:.25rem .6rem; margin:.2rem 0; border-radius:8px; border-left:6px solid var(--phase); background:color-mix(in srgb, var(--phase) 18%, transparent); color:var(--txt-phase); }
+.abfolge .bereit { --phase:#b9ad97; --txt-phase:var(--leise); } .abfolge .ruhe { --phase:#ecb52f; --txt-phase:var(--txt-ruhe); } .abfolge .erholung { --phase:#9a86d6; --txt-phase:var(--txt-erholung); } .abfolge .aktiv { --phase:#4c9a5b; --txt-phase:var(--txt-aktiv); }
+/* Auch beim Einstellen: Beschriftung und Zahl in der Farbe der Phase */
+.zeile:has([data-wertfeld="vor"]) :is(b, input), .breit:has([data-feld="pause"]) .k b { color:var(--leise); }
+.zeile:has([data-wertfeld="wert"]) :is(b, input) { color:var(--txt-aktiv); }
+.zeile:has([data-wertfeld="pause"]) :is(b, input), .breit:has([data-feld="satzpause"]) .k b { color:var(--txt-ruhe); }
+.zeile:has([data-wertfeld="ende"]) :is(b, input), .breit:has([data-feld="erholung"]) .k b { color:var(--txt-erholung); }
 .mit-symbol { display:flex; align-items:center; justify-content:center; gap:.5rem; }
 .bildkopf { position:relative; }
 .bildkopf .figur { display:block; }
@@ -389,3 +394,10 @@ span.eigen-kachel.art-uebung, span.eigen-kachel.art-alltag { background-color:va
 .marke small { display:block; color:var(--leise); font-size:.83rem; }
 .marke progress { width:100%; height:8px; accent-color:var(--akzent); margin-top:.3rem; }
 .speicherfehler { position:fixed; top:8px; left:8px; right:8px; z-index:60; background:#8c1d18; color:#fff; border-radius:12px; padding:.7rem .9rem; font-weight:600; }
+
+/* Testmodus: Hinweis oben auf jeder Seite (eine Kopie der Daten) */
+.testbanner { display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center; justify-content:space-between; margin:0 0 .6rem; padding:.5rem .8rem; border-radius:8px; background:#7a3b00; color:#fff; font-size:.9rem; }
+.testbanner button { background:#fff; color:#5c2d00; border:0; border-radius:6px; padding:.3rem .6rem; font:inherit; font-weight:700; cursor:pointer; }
+.testbanner .testknopfe { display:flex; gap:.4rem; }
+.testbanner .testknopfe[hidden] { display:none; }
+.testmarke { display:inline-block; margin-right:.5rem; padding:.1rem .6rem; border-radius:999px; background:#ecb52f; color:#231a14; }

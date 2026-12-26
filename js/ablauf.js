@@ -175,7 +175,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function ablaufStarten(schritte, titel) {
   ablaufStoppen();
   if (!schritte.length) return;
-  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, ergebnis: {}, einh: {}, einzeln: {}, streich: {}, weg: {}, anfang: {}, stimmung: '', urteil: '' };
+  lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, halb: {}, ergebnis: {}, einh: {}, einzeln: {}, streich: {}, weg: {}, anfang: {}, stimmung: '', urteil: '' };
   lauf.uhr = setInterval(tick, 1000);
   tonAn();
   ablaufEl().hidden = false;
@@ -200,17 +200,22 @@ function schrittBeginnt() {
 function ansageZumSchritt() {
   const st = lauf.schritte[lauf.i];
   stille();
+  if (st.typ === 'pause' && st.umsetzen) return ansage('Seite wechseln');
   if (st.typ === 'pause') return ansage(st.ende ? 'Erholung' : 'Pause');
   if (st.typ === 'bereit' && ueber(st.id)) ansage('Gleich: ' + ueber(st.id).name);
 }
 // Ein Schritt ist vorbei. erledigt = false heißt überspringen (zählt nicht).
 function naechste(erledigt) {
   const st = lauf.schritte[lauf.i];
+  // erste Seite merken (übersprungen = nichts), damit die zweite Seite desselben Satzes sie dazuzählt
+  const erste = st.teil === 2 ? lauf.halb[st.id] || 0 : 0;
+  if (st.teil === 1) lauf.halb[st.id] = erledigt ? (st.art === 'zaehlen' ? lauf.zahl : st.wert) : 0;
   if (erledigt && st.typ === 'uebung') {
-    const wert = st.art === 'zaehlen' ? lauf.zahl : st.wert;
+    const wert = erste + (st.art === 'zaehlen' ? lauf.zahl : st.wert);
     if (wert > 0) { lauf.ergebnis[st.id] = Math.max(lauf.ergebnis[st.id] || 0, wert); lauf.einh[st.id] = st.art === 'zaehlen' ? 'z' : 's'; }
   }
-  if (erledigt) lauf.gezaehlt += st.dur;
+  // Das Umsetzen zählt nicht zur Übungszeit
+  if (erledigt && !st.umsetzen) lauf.gezaehlt += st.dur;
   lauf.i++;
   clearTimeout(lauf.schluss);
   lauf.schluss = 0;
@@ -255,12 +260,13 @@ const TAETIGKEIT = { nacken: 'Lockern', armkreisen: 'Kreisen', 'plank-saege': 'V
 function anzeige() {
   const st = lauf.schritte[lauf.i];
   if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Mach dich bereit' };
-  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: st.ende ? 'Erholen' : 'Kurz ausruhen' };
+  if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: st.umsetzen ? 'Seite wechseln' : st.ende ? 'Erholen' : 'Kurz ausruhen' };
   if (st.art === 'zaehlen') {
     // am PC (Maus statt Finger) zählt auch die Eingabetaste
     const maus = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let hinweis = E().zaehlweise === 'takt' ? 'Im Takt zählen' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
+    if (st.teil) hinweis = st.teil === 1 ? 'Erste Seite' : 'Zweite Seite';
     return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
   }
   if (st.art === 'atem') {
@@ -269,6 +275,7 @@ function anzeige() {
   }
   let hinweis = st.art === 'halten' ? 'Ruhig halten' : TAETIGKEIT[st.id] || 'Bewegen';
   if (st.seiten) hinweis = lauf.s < Math.floor(st.dur / 2) ? 'Erste Seite' : 'Seite wechseln';
+  if (st.teil) hinweis = st.teil === 1 ? 'Erste Seite' : 'Zweite Seite';
   return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis };
 }
 // Phase für die Farbe: vorbereiten weißlich, Pause und Erholen gelblich, aktiv grün
@@ -340,7 +347,8 @@ function ablaufDetails(id) {
   uebungFenster(id);
 }
 // Bei Übungen mit Seitenwechsel: ist die zweite Seite dran? Dann wird das Bild gespiegelt.
-const zweiteSeite = st => st.typ === 'uebung' && !!st.seiten && (st.art === 'zaehlen' ? lauf.zahl >= st.wert / 2 : lauf.s >= Math.floor(st.dur / 2));
+// Beim Umsetzen zeigt das Bild schon die zweite Seite.
+const zweiteSeite = st => !!st.umsetzen || (st.typ === 'uebung' && (st.teil === 2 || (!!st.seiten && (st.art === 'zaehlen' ? lauf.zahl >= st.wert / 2 : lauf.s >= Math.floor(st.dur / 2)))));
 // Atemübungen: Farbe und Kreis folgen dem Atem (4 Sekunden ein, 6 aus)
 function atemStand() {
   const st = lauf && lauf.schritte[lauf.i], el = ablaufEl();
@@ -367,12 +375,13 @@ function stand() {
   if (zaehlPlatz && st.typ === 'uebung' && st.art === 'zaehlen') zaehlPlatz.setAttribute('aria-label', 'Wiederholung zählen');
 }
 
+const testMarke = () => (window.testmodus && testmodus.an() ? '<b class="testmarke">Testmodus</b> ' : '');
 function ablaufZeichnen() {
   const st = lauf.schritte[lauf.i], el = ablaufEl();
   const K = lauf.schritte.filter(s => s.typ === 'bereit').length;
   const k = lauf.schritte.slice(0, lauf.i + 1).filter(s => s.typ === 'bereit').length;
-  const ue = st.typ === 'pause' || !ueber(st.id) ? null : ueber(st.id);
-  const zeigeBild = ue && !ue.eigen && (st.typ === 'uebung' || st.typ === 'bereit');
+  const ue = (st.typ === 'pause' && !st.umsetzen) || !ueber(st.id) ? null : ueber(st.id);
+  const zeigeBild = ue && !ue.eigen && (st.typ === 'uebung' || st.typ === 'bereit' || st.umsetzen);
   const bereit = st.typ === 'bereit';
   const name = ue ? ue.name : '';
   const zaehlen = st.typ === 'uebung' && st.art === 'zaehlen';
@@ -389,11 +398,11 @@ function ablaufZeichnen() {
   if (st.typ === 'pause') titel = titelUe ? titelUe.name : st.ende ? 'Erholung' : 'Pause';
   const details = ue ? ' data-a="ablauf-info" data-arg="' + sauber(ue.id) + '" aria-haspopup="dialog"' : '';
   const titelDetails = titelUe ? ' data-a="ablauf-info" data-arg="' + sauber(titelUe.id) + '" aria-haspopup="dialog"' : '';
-  el.innerHTML = '<div class="ablauf-kopf"><span>' + kopfText + '</span>'
+  el.innerHTML = '<div class="ablauf-kopf"><span>' + testMarke() + kopfText + '</span>'
     + '<button type="button" class="rund zu" data-a="abbrechen" aria-label="Einheit abbrechen">' + sym('zu') + '</button></div>'
     + '<div class="ablauf-mitte lauf-mitte"><div class="lauf-bild">'
     + (zeigeBild ? '<button type="button" class="ablauf-antippen"' + details + ' aria-label="Erklärung zur Übung">' + figurBild(ue, 'muster figur ablauf-bild') + '</button>' : '')
-    + (st.typ === 'pause' ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + (haltungVon(st.id) ? haltungVon(st.id) + '-' : '') + E().figur + '.jpg" alt="">' : '')
+    + (st.typ === 'pause' && !st.umsetzen ? '<img class="muster figur ablauf-bild" id="pausenbild" src="img/uebungen/pause-' + (haltungVon(st.id) ? haltungVon(st.id) + '-' : '') + E().figur + '.jpg" alt="">' : '')
     + '</div><div class="lauf-info">'
     + kreis
     + '<div class="balken" id="balken" aria-hidden="true">' + balkenTeile() + '</div>'
@@ -415,6 +424,9 @@ function ablaufZeichnen() {
     pause.dataset.figur = figur;
     pause.src = 'img/uebungen/' + u.id + '-' + figur + '.jpg';
   }, { once: true });
+  // Seite zwei gleich gespiegelt zeigen, nicht erst nach dem nächsten Takt
+  const bildEl = el.querySelector('.lauf-bild img');
+  if (bildEl) bildEl.classList.toggle('gespiegelt', zweiteSeite(st));
   haltKnopf();
   el.dataset.phase = phaseJetzt();
   // beim Atmen klein beginnen und dann mit dem ersten Einatmen wachsen
@@ -440,7 +452,7 @@ function fertigZeigen() {
     const u = ueber(id), st = lauf.schritte.find(s => s.typ === 'uebung' && s.id === id);
     if (!u || !st) return '';
     const ign = ignoriert(id), fav = favorit(id), fest = !!rahmen[id];
-    const menge = (st.n > 1 ? st.n + ' × ' : '') + st.wert + (st.art === 'zaehlen' ? ' Wdh.' : ' s');
+    const menge = (st.n > 1 ? st.n + ' × ' : '') + (st.ganz || st.wert) + (st.art === 'zaehlen' ? ' Wdh.' : ' s');
     const knopf = (klasse, a, name, inhalt, extra) => '<button type="button" class="rund ' + klasse + '" data-a="' + a + '" data-arg="' + sauber(id) + '" aria-label="' + name + '" title="' + name + '"' + (extra || '') + '>' + inhalt + '</button>';
     return '<div class="nach-zeile' + (ign ? ' ign' : '') + '"><span class="m"><b>' + sauber(u.name) + '</b><small>'
       + (ign ? 'kommt künftig nicht mehr' : menge + (fest ? ' · ' + rahmen[id] : '') + (lauf.einzeln[id] ? ' · angepasst' : '')) + '</small></span>'
@@ -448,7 +460,7 @@ function fertigZeigen() {
       + (ign ? '' : knopf(fav ? 'an' : '', 'fav', fav ? 'Favorit entfernen' : 'Als Favorit merken', '★'))
       + knopf('nach-ign', 'ignorieren', ign ? 'Rückgängig: wieder verwenden' : 'Künftig weglassen', ign ? '↻' : '×') + '</div>';
   }).join('');
-  el.innerHTML = '<div class="ablauf-kopf"><span></span><span></span></div>'
+  el.innerHTML = '<div class="ablauf-kopf"><span>' + testMarke() + '</span><span></span></div>'
     + '<div class="ablauf-mitte"><div class="ring" style="--teil:1"><span>✓</span></div>'
     + '<h2>' + (nameVon() ? 'Geschafft, ' + sauber(nameVon()) + '!' : 'Geschafft!') + '</h2><p>Etwa ' + min + ' Minuten. Wie fühlst du dich?</p>'
     + wahl('stimmung', [['frisch', 'Frisch'], ['gut', 'Gut'], ['muede', 'Müde']])

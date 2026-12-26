@@ -28,8 +28,17 @@ function erinnerungPlan(jetzt, einst, trainingstage, heuteSchon, genau) {
 }
 
 let erinnerungUhr = 0, erinnerungLaeuft = false, erinnerungNochmal = false, erinnerungStand = '';
+let erinnerungAus = false; // nach „Alles löschen“ nichts mehr planen
+async function erinnerungAnhalten() {
+  erinnerungAus = true;
+  clearTimeout(erinnerungUhr);
+  erinnerungNochmal = false;
+  for (let i = 0; i < 50 && erinnerungLaeuft; i++) await new Promise(r => setTimeout(r, 100));
+}
 function erinnerungPlanen() {
-  if (!huelleDa()) return;
+  if (erinnerungAus) return;
+  // Im Testmodus bleiben die geplanten Erinnerungen die der echten Daten, also wird hier nichts umgeplant
+  if (!huelleDa() || (window.testmodus && testmodus.an())) return;
   clearTimeout(erinnerungUhr);
   erinnerungUhr = setTimeout(erinnerungArbeiten, 1500);
 }

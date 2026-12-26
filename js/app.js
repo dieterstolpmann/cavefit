@@ -3,7 +3,7 @@ const SEITEN = {
   folge: folgeSeite, videos: videosSeite, aktiv: aktivSeite,
   heute: heuteSeite, uebungen: uebungenSeite, alle: alleSeite, detail: detailSeite, einheit: einheitSeite, eigen: eigenSeite,
   plan: planSeite, apk: apkSeite, befinden: befindenSeite, dehnen: dehnenSeite, verlauf: verlaufSeite, menue: menueSeite, daten: datenSeite,
-  hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite
+  hilfe: hilfeSeite, neu: neuSeite, quellen: quellenSeite, ueber: ueberSeite, abgleich: abgleichSeite
 };
 const HAUPT = ['heute', 'uebungen', 'aktiv', 'verlauf', 'menue'];
 const NAMEN = { heute: 'Heute', uebungen: 'Übungen', aktiv: 'Aktivität', verlauf: 'Fortschritt', menue: 'Menü' };
@@ -18,6 +18,7 @@ function gehe(seite, arg) {
   else if (seite !== ort.seite) stapel.push(ort);
   ort = { seite, arg };
   datenMeldung = '';
+  loeschStufe = 0;
   window.scrollTo(0, 0);
   zeichne();
 }
@@ -158,7 +159,20 @@ document.addEventListener('click', e => {
     case 'urteil': if (lauf) { lauf.urteil = d.wert; fertigZeigen(); } return;
     case 'speichern': return ablaufSpeichern();
     case 'eigen-weg': return eigeneLoeschen(d.arg);
+    case 'abgleich-an': return abgleichAn();
+    case 'abgleich-aus': return abgleichAus();
+    case 'abgleich-jetzt': return abgleichJetzt();
+    case 'abgleich-cavecast': return abgleichCavecast();
+    case 'abgleich-koppeln': return abgleichKoppeln();
+    case 'abgleich-kopieren': return abgleichKopieren(d.arg);
+    case 'abgleich-hinweis-weg': abgleich.hinweisWeg(); return zeichne();
+    case 'loesch-stufe': loeschStufe = Number(d.arg); return zeichne();
+    case 'loesch-nur': return alleLoeschen(false);
+    case 'loesch-netz': return alleLoeschen(true);
     case 'daten-sichern': return datenSichern();
+    case 'testmodus-an': return testmodus.anschalten();
+    case 'testmodus-aus': return testmodus.ausschalten();
+    case 'testmodus-neu': return testNeuKopieren();
     case 'daten-laden': return document.getElementById('datei').click();
     case 'name-weg': return nameLoeschen();
     case 'stat-reset': return statistikZuruecksetzen();
@@ -372,11 +386,127 @@ document.addEventListener('error', e => {
   img.replaceWith(platz);
 }, true);
 
+// ---------- Geräte-Abgleich (Seite im Menü, Logik in js/sync.js) ----------
+async function abgleichAn() {
+  abgleichMeldung = 'Der Abgleich wird eingerichtet …';
+  zeichne();
+  const fehler = await abgleich.einschalten();
+  abgleichMeldung = fehler ? abgleichText(fehler) : 'Eingeschaltet. Dieses Gerät hat deine Daten angelegt. Deine anderen Geräte holen sie mit dem Code.';
+  zeichne();
+}
+function abgleichAus() {
+  if (!confirm('Den Abgleich auf diesem Gerät ausschalten? Der Stand im Netz bleibt erhalten, dieses Gerät gleicht danach nicht mehr ab.')) return;
+  abgleich.ausschalten();
+  abgleichMeldung = 'Der Abgleich ist auf diesem Gerät ausgeschaltet.';
+  zeichne();
+}
+async function abgleichJetzt() {
+  abgleichMeldung = 'Abgleich läuft …';
+  zeichne();
+  await abgleich.abgleiche();
+  const fehler = abgleich.stand().fehler;
+  abgleichMeldung = fehler ? abgleichText(fehler) : 'Abgeglichen.';
+  zeichne();
+}
+function abgleichCavecast() {
+  abgleichMeldung = abgleich.vonCavecast()
+    ? 'Der Zugang zum Vermittler aus CAVEcast ist übernommen. Übernommen werden nur Adresse und Schlüssel, nie das Profil.'
+    : 'In CAVEcast ist auf diesem Gerät kein Zugang zum Vermittler eingetragen.';
+  zeichne();
+}
+// Code einfügen: „Mein zweites Gerät“ (mit Profil) oder „Für eine andere Person“ (nur Zugang, eigenes Profil)
+async function abgleichKoppeln() {
+  const feld = document.getElementById('abgleichcode');
+  const c = abgleich.codeLesen(feld ? feld.value : '');
+  if (c.fehler) { abgleichMeldung = c.fehler; return zeichne(); }
+  if (abgleich.an()) { abgleichMeldung = 'Auf diesem Gerät ist der Abgleich schon eingeschaltet. Zum Wechseln erst ausschalten.'; return zeichne(); }
+  let ziel = c.vermittler.adresse;
+  try { ziel = new URL(c.vermittler.adresse).host; } catch (e) { /* Adresse so zeigen */ }
+  if (!confirm('Dieser Code speichert deine Daten verschlüsselt unter „' + ziel + '“. Nur weitermachen, wenn der Code von dir selbst oder deiner Familie stammt. Weiter?')) {
+    abgleichMeldung = 'Nichts wurde gekoppelt.';
+    return zeichne();
+  }
+  if (c.art === 'geraet') {
+    const n = abgleich.anzahl();
+    if ((n.verlauf || n.archiv) && !confirm('Auf diesem Gerät sind ' + n.verlauf + ' Einheiten im Verlauf und ' + n.archiv + ' im aufbewahrten Stand. Sie werden mit dem Stand deines anderen Geräts zusammengeführt. Weiter?')) {
+      abgleichMeldung = 'Nichts wurde gekoppelt.';
+      return zeichne();
+    }
+    abgleichMeldung = 'Der Stand wird geholt …';
+    zeichne();
+    const fehler = await abgleich.koppelnGeraet(c);
+    abgleichMeldung = fehler ? abgleichText(fehler) : 'Gekoppelt. Der Stand von deinem anderen Gerät ist da.';
+  } else {
+    const fehler = await abgleich.koppelnPerson(c);
+    abgleichMeldung = fehler === 'daten'
+      ? 'Auf diesem Gerät sind schon Daten. Für eine andere Person nur auf einem Gerät ohne eigene Daten einrichten. Sichere sie vorher (Menü, „Daten sichern und laden“).'
+      : (fehler ? abgleichText(fehler) : 'Eingerichtet. Dieses Gerät hat jetzt ein eigenes Profil.');
+  }
+  if (feld) feld.value = '';
+  zeichne();
+}
+function abgleichKopieren(id) {
+  const feld = document.getElementById(id);
+  if (!feld) return;
+  feld.select();
+  const meldung = () => { abgleichMeldung = 'Der Code ist kopiert.'; zeichne(); };
+  if (navigator.clipboard) navigator.clipboard.writeText(feld.value).then(meldung, () => { document.execCommand('copy'); meldung(); });
+  else { document.execCommand('copy'); meldung(); }
+}
+
+// ---------- Alles löschen (Knopf unten auf „Daten sichern und laden“) ----------
+// Löscht alles von CAVEfit auf diesem Gerät, nie fremde Schlüssel (CAVEcast, CAVEplanner …): kein localStorage.clear()
+function testNeuKopieren() {
+  if (!confirm('Kopie neu anlegen? Die bisherige Testkopie wird durch eine frische Kopie deiner echten Daten ersetzt. Die Testkopie lässt sich dann nicht mehr zurückholen.')) return;
+  testmodus.neuKopieren();
+}
+async function alleLoeschen(mitNetz) {
+  // Im Testmodus löscht das nur die Testkopie, die echten Daten bleiben unberührt
+  const test = !!testmodus.an();
+  if (!confirm(test
+    ? 'Wirklich die Testkopie löschen? Deine echten Daten bleiben unberührt. Das lässt sich nicht rückgängig machen.'
+    : 'Wirklich ALLES von CAVEfit auf diesem Gerät löschen? Das lässt sich nicht rückgängig machen.'
+    + (mitNetz ? ' Auch die Kopie im Netz wird gelöscht.' : '') + ' Schon gespeicherte Sicherungsdateien bleiben erhalten.')) return;
+  if (!test && mitNetz && abgleich.an()) {
+    datenMeldung = 'Die Kopie im Netz wird gelöscht …';
+    zeichne();
+    const fehler = await abgleich.loeschenImNetz();
+    if (fehler) {
+      // Ohne Netz nicht still weiterlöschen: die Kopie ist noch da, dann bleibt alles, wie es ist
+      loeschStufe = 0;
+      datenMeldung = 'Die Kopie im Netz ist noch da (' + abgleichText(fehler) + '). Es wurde nichts gelöscht.';
+      return zeichne();
+    }
+  }
+  abgleich.stoppen();
+  store.sperren();
+  if (!test && huelleDa()) {
+    await erinnerungAnhalten();
+    // Android: geplante Erinnerungen abbestellen, die Punktedatei der Tour leeren
+    try {
+      const offen = ((await meldePlugin('getPending')).notifications || []).filter(n => n.id >= 1000 && n.id < 1000 + ERINNERN_TAGE);
+      if (offen.length) await meldePlugin('cancel', { notifications: offen.map(n => ({ id: n.id })) });
+    } catch (e) { /* ohne Erinnerungen weiter */ }
+    try { await huelle('tourLeeren'); } catch (e) { /* ohne Punktedatei weiter */ }
+  }
+  // Alle Schlüssel von CAVEfit: echte („cavefit.“), Testkopie („cavefit-test.“) und der Testmodus-Schalter. Fremde Schlüssel nie.
+  const schluessel = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    if (test ? k.startsWith('cavefit-test.') : (k.startsWith('cavefit.') || k.startsWith('cavefit-test.') || k === 'cavefit-testmodus')) schluessel.push(k);
+  }
+  // Mit „cavefit-test.“ und dem Schalter werden die Schlüssel direkt entfernt (nicht umgelenkt, siehe js/testmodus.js)
+  schluessel.forEach(k => localStorage.removeItem(k));
+  location.reload();
+}
+
 // ---------- Daten sichern und laden ----------
 function datenSichern() {
   const inhalt = JSON.stringify({ app: 'cavefit', version: 1, gesichert: new Date().toISOString(), daten: S(), wege: wege() }, null, 2);
+  const praefix = testmodus.an() ? 'cavefit-testdaten-' : 'cavefit-';
   if (huelleDa()) {
-    return huelle('sicherungSpeichern', { name: 'cavefit-' + heuteISO() + '.json', inhalt })
+    return huelle('sicherungSpeichern', { name: praefix + heuteISO() + '.json', inhalt })
       .then(a => { datenMeldung = 'Die Datei liegt unter ' + sauber((a && a.ort) || 'Downloads') + '.'; })
       .catch(() => { datenMeldung = 'Die Datei ließ sich nicht speichern.'; })
       .then(zeichne);
@@ -384,7 +514,7 @@ function datenSichern() {
   const url = URL.createObjectURL(new Blob([inhalt], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'cavefit-' + heuteISO() + '.json';
+  link.download = praefix + heuteISO() + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   datenMeldung = 'Die Datei ist gespeichert. Sie liegt im Download-Ordner deines Geräts.';
@@ -428,6 +558,8 @@ function datenPruefen(text) {
   if (PAUSEN.includes(e.satzpause)) einst.satzpause = e.satzpause;
   if ([0, ...PAUSEN].includes(e.erholung)) einst.erholung = e.erholung;
   if (['tippen', 'takt'].includes(e.zaehlweise)) einst.zaehlweise = e.zaehlweise;
+  // Zeit zum Umsetzen bei Seitenwechsel: fehlt sie (ältere Sicherung), gilt der Standard 5 s
+  einst.umsetzen = [0, 3, 5, 10].includes(e.umsetzen) ? e.umsetzen : 5;
   if (Object.keys(FIGUREN).includes(e.figur)) einst.figur = e.figur;
   ['aufwaermen', 'ton', 'tonLos', 'tonPause', 'tonEnde', 'tonZaehl', 'ansage', 'feuerwerk', 'wach', 'startbild', 'youtube'].forEach(k => { if (typeof e[k] === 'boolean') einst[k] = e[k]; });
   if (Array.isArray(e.trainingstage)) einst.trainingstage = e.trainingstage.filter(n => Number.isInteger(n) && n >= 0 && n <= 6);
@@ -540,7 +672,11 @@ function datenPruefen(text) {
   const wegeNeu = Object.fromEntries(Object.entries(j.wege && typeof j.wege === 'object' ? j.wege : {})
     .filter(([k, w]) => ids.has(k) && Array.isArray(w) && w.length > 1 && w.length <= 301 && w.every(punktOk)).slice(-100)
     .map(([k, w]) => [k, w.map(p => [p[0], p[1], p[2] ? 1 : 0])]));
-  return { ok: true, wege: wegeNeu, daten: { tour, einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap } };
+  // Einmal-Dauer und heute ausgeblendete Übungen: nur mit einem gültigen Datum
+  const einmal = d.einmal && typeof d.einmal === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(d.einmal.datum) && dauerGueltig(d.einmal.minuten) ? { datum: d.einmal.datum, minuten: d.einmal.minuten } : undefined;
+  const heuteWeg = d.heuteWeg && typeof d.heuteWeg === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(d.heuteWeg.datum) && Array.isArray(d.heuteWeg.ids)
+    ? { datum: d.heuteWeg.datum, ids: [...new Set(d.heuteWeg.ids.filter(bekannt))] } : undefined;
+  return { ok: true, wege: wegeNeu, daten: { tour, einstellungen: einst, verlauf, archiv, plan, eigene, befinden, stufen, anpassung, folgen: folgenNeu, folgeWahl, videoWeg, videoEigene, werteSnap, einmal, heuteWeg } };
 }
 
 // ---------- Start ----------
