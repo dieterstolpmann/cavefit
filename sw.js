@@ -1,5 +1,5 @@
 // Hält die App selbst offline bereit. Netz geht immer vor, der Speicher ist nur der Ersatz.
-const LAGER = 'cavefit-039';
+const LAGER = 'cavefit-040';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'THIRD-PARTY-NOTICES.txt',
   'css/geruest.css', 'css/app.css', 'css/gross.css',
   'js/marke.js', 'js/geruest.js', 'js/store.js', 'js/regeln.js', 'js/name.js', 'js/verlauf.js', 'js/ablauf.js', 'js/seiten.js', 'js/folgen.js', 'js/videowahl.js', 'js/wischen.js', 'js/pruefen.js', 'js/huelle.js', 'js/aktivitaet.js', 'js/tour.js', 'js/eintragen.js', 'js/fortschritt.js', 'js/erinnerung.js', 'js/app.js', 'js/meldung.js', 'js/zurueck.js', 'js/splash.js',
@@ -49,7 +49,7 @@ const BILDER = {
   'dehn-huefte-mann.jpg': '7a6a7495',
   'dehn-po-frau.jpg': 'a60ffd30',
   'dehn-po-frau2.jpg': '497f40fc',
-  'dehn-po-mann.jpg': '14a20283',
+  'dehn-po-mann.jpg': 'b5aaeb39',
   'dehn-ruecken-frau.jpg': 'bb91bf04',
   'dehn-ruecken-frau2.jpg': '803197b5',
   'dehn-ruecken-mann.jpg': 'e0aecd43',
@@ -123,9 +123,9 @@ const BILDER = {
   'wadenheben-frau.jpg': 'b6f27144',
   'wadenheben-frau2.jpg': '06ff3a11',
   'wadenheben-mann.jpg': '55893483',
-  'wandsitzen-frau.jpg': 'ec025992',
+  'wandsitzen-frau.jpg': '5d2c1479',
   'wandsitzen-frau2.jpg': 'b4a162f5',
-  'wandsitzen-mann.jpg': '5b9d0b17',
+  'wandsitzen-mann.jpg': 'c19a645f',
   // BILDER-ENDE
 };
 const BASIS = new URL('./', location).pathname;
