@@ -175,6 +175,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function ablaufStarten(schritte, titel) {
   ablaufStoppen();
   if (!schritte.length) return;
+  offeneKlappen.delete('nach');
   lauf = { schritte, titel, i: 0, s: 0, zahl: 0, halt: false, fertig: false, gezaehlt: 0, halb: {}, ergebnis: {}, einh: {}, einzeln: {}, streich: {}, weg: {}, anfang: {}, stimmung: '', urteil: '' };
   lauf.uhr = setInterval(tick, 1000);
   tonAn();
@@ -464,16 +465,16 @@ function fertigZeigen() {
       + (ign ? '' : knopf(fav ? 'an' : '', 'fav', fav ? 'Favorit entfernen' : 'Als Favorit merken', '★'))
       + knopf('nach-ign', 'ignorieren', ign ? 'Rückgängig: wieder verwenden' : 'Künftig weglassen', ign ? '↻' : '×') + '</div>';
   }).join('');
-  el.innerHTML = '<div class="ablauf-kopf"><span>' + testMarke() + '</span><span></span></div>'
-    + '<div class="ablauf-mitte"><div class="ring" style="--teil:1"><span>✓</span></div>'
+  // muss auf ein Handy passen: kleiner Haken, die Übungsliste eingeklappt, „Speichern“ bleibt unten stehen
+  el.innerHTML = '<div class="ablauf-mitte">' + testMarke() + '<div class="ende-haken" aria-hidden="true">✓</div>'
     + '<h2>' + (nameVon() ? 'Geschafft, ' + sauber(nameVon()) + '!' : 'Geschafft!') + '</h2><p>Etwa ' + min + ' Minuten. Wie fühlst du dich?</p>'
     + wahl('stimmung', [['frisch', 'Frisch'], ['gut', 'Gut'], ['muede', 'Müde']])
     + '<p>Wie war die Einheit?</p>'
     + wahl('urteil', [['leicht', 'Zu leicht'], ['passt', 'Passt'], ['schwer', 'Zu schwer']])
-    + '<p><small>Bei „Zu leicht“ wird es beim nächsten Mal etwas mehr, bei „Zu schwer“ etwas weniger. Einzeln angepasste Übungen bleiben davon unberührt.</small></p>'
-    + (zeilen ? '<div class="nach"><h3 class="ab">Übungen dieser Einheit</h3>' + zeilen + '</div>' : '')
+    + (lauf.urteil === 'leicht' || lauf.urteil === 'schwer' ? '<p><small>Beim nächsten Mal etwas ' + (lauf.urteil === 'leicht' ? 'mehr' : 'weniger') + '. Einzeln angepasste Übungen bleiben so.</small></p>' : '')
+    + (zeilen ? '<div class="nach">' + klapp('nach', 'Übungen anpassen', 'Einfacher, schwieriger, Favorit, weglassen', zeilen) + '</div>' : '')
     + '</div>'
-    + '<div class="unten"><button type="button" class="gross" data-a="speichern">Speichern</button></div>';
+    + '<div class="unten fest"><button type="button" class="gross" data-a="speichern">Speichern</button></div>';
   el.scrollTop = oben;
 }
 // Werte einer Übung, so wie sie gespeichert sind
