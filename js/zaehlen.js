@@ -45,7 +45,24 @@ function zaehlArtWaehlen(wert) {
   if (!z) return;
   E().zaehlart = Object.assign({}, E().zaehlart, { [z.id]: wert });
   store.sichern();
-  if (wert === 'auto') { lauf.entsperrt = -1; lauf.halt = false; sensorErlauben(); tonAn(); }
+  if (wert === 'auto') { lauf.autoLos = null; lauf.halt = false; tonAn(); } // los geht es erst mit „Auto starten“
+  ablaufZeichnen();
+  stand();
+}
+// Auto beginnt nie von selbst: erst „Auto starten“, dann der schwarze Bildschirm. Gilt für alle Sätze dieser Übung.
+const autoGewaehlt = () => { const z = zaehlSchritt(); return !!z && !lauf.pruefen && zaehlArt(z.id) === 'auto'; };
+const autoWartet = () => autoGewaehlt() && lauf.autoLos !== zaehlSchritt().id;
+const autoKnopfText = () => (autoWartet() ? 'Auto starten' : 'Auto weiter');
+const autoKnopfHtml = () => (autoGewaehlt() ? '<button type="button" class="gross" id="autostart" data-a="autostart">' + autoKnopfText() + '</button>' : '');
+function autoStarten() {
+  if (!autoGewaehlt()) return;
+  lauf.autoLos = zaehlSchritt().id;
+  lauf.entsperrt = -1;
+  lauf.halt = false;
+  sensorErlauben();
+  tonAn();
+  // die Vorbereitung beginnt jetzt erst richtig: Zeit, das Handy einzustecken
+  if (lauf.schritte[lauf.i].typ === 'bereit') { lauf.s = 0; clearInterval(lauf.uhr); lauf.uhr = setInterval(tick, 1000); }
   ablaufZeichnen();
   stand();
 }
@@ -273,7 +290,9 @@ function autoWiederSperren() {
 // Nach jedem Neuzeichnen: Taschenmodus auf oder zu
 function taschePruefen() {
   const z = zaehlSchritt();
-  const soll = !!z && !lauf.pruefen && !lauf.halt && zaehlArt(z.id) === 'auto' && lauf.entsperrt !== lauf.i;
+  const soll = !!z && !lauf.halt && autoGewaehlt() && !autoWartet() && lauf.entsperrt !== lauf.i;
+  const knopf = z && document.getElementById('autostart');
+  if (knopf) knopf.textContent = autoKnopfText();
   if (soll && !tasche) taschenZeigen();
   else if (!soll && tasche) taschenSchliessen();
   taschenStand();

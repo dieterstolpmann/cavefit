@@ -196,6 +196,7 @@ function ablaufStoppen() {
 
 function schrittBeginnt() {
   lauf.s = 0; lauf.zahl = 0;
+  if (lauf.schritte[lauf.i] && lauf.schritte[lauf.i].typ === 'bereit') lauf.autoLos = null; // neue Übung: wieder antippen
   if (lauf.i >= lauf.schritte.length) { fertigZeigen(); if (lauf.gezaehlt > 0) { feuerwerk(); ansage('Geschafft'); } return; }
   ablaufZeichnen();
   ansageZumSchritt();
@@ -246,6 +247,7 @@ function tick() {
   const st = lauf.schritte[lauf.i];
   if (!st) return;
   if (st.typ === 'uebung' && st.art === 'zaehlen') return; // zählt: Tippen, Taktgeber oder Sensor (js/zaehlen.js)
+  if (st.typ === 'bereit' && autoWartet()) return; // wartet auf „Auto starten“
   lauf.s++;
   if (st.typ === 'uebung' && st.seiten && lauf.s === Math.floor(st.dur / 2)) { klang('los'); ansage('Seite wechseln'); }
   if (lauf.s >= st.dur) return naechste(true);
@@ -258,13 +260,13 @@ const TAETIGKEIT = { nacken: 'Lockern', armkreisen: 'Kreisen', 'plank-saege': 'V
 // Was gerade angezeigt wird: Zahl, Fortschritt des Rings und Hinweis
 function anzeige() {
   const st = lauf.schritte[lauf.i];
-  if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: 'Mach dich bereit' };
+  if (st.typ === 'bereit') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: autoWartet() ? 'Wartet' : 'Mach dich bereit' };
   if (st.typ === 'pause') return { zahl: st.dur - lauf.s, teil: (lauf.s + 1) / st.dur, hinweis: st.umsetzen ? 'Seite wechseln' : st.ende ? 'Erholen' : 'Kurz ausruhen' };
   if (st.art === 'zaehlen') {
     // am PC (Maus statt Finger) zählt auch die Eingabetaste
     const maus = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const art = zaehlArt(st.id);
-    let hinweis = art === 'takt' ? 'Im Takt zählen' : art === 'auto' ? 'Auto antippen' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
+    let hinweis = art === 'takt' ? 'Im Takt zählen' : art === 'auto' ? 'Auto starten' : maus ? 'Klick oder Eingabetaste' : 'In den Kreis tippen';
     if (st.seiten && lauf.zahl >= st.wert / 2) hinweis = 'Seite wechseln';
     if (st.teil) hinweis = st.teil === 1 ? 'Erste Seite' : 'Zweite Seite';
     return { zahl: lauf.zahl, teil: lauf.zahl / st.wert, hinweis };
@@ -413,6 +415,7 @@ function ablaufZeichnen() {
     + (st.statt && bereit ? '<p><small>Statt ' + sauber(ueber(st.statt) ? ueber(st.statt).name : '') + ', passt zu deinem Befinden.</small></p>' : '')
     + '</div></div>'
     + '<div class="unten">'
+    + autoKnopfHtml()
     + (zaehlen ? '<div class="reihe drei"><button type="button" class="neben" data-a="minus">−1</button><button type="button" class="neben" data-a="fertig">Fertig</button>'
       + '<button type="button" class="neben alle" data-a="alle">Alle ' + st.wert + ' ✓</button></div>' : '')
     + '<div class="reihe"><button type="button" class="neben symbol" id="halt" data-a="halt"></button>'

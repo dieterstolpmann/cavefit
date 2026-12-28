@@ -154,6 +154,7 @@ document.addEventListener('click', e => {
     case 'minus': if (lauf && !lauf.fertig) zaehle(-1); return;
     case 'alle': if (lauf && !lauf.fertig) alleGeschafft(); return;
     case 'zaehlart': return zaehlArtWaehlen(d.wert);
+    case 'autostart': if (lauf && !lauf.fertig) autoStarten(); return;
     case 'abbrechen':
       if (lauf && !lauf.fertig && confirm('Einheit abbrechen? Nichts wird gespeichert.')) ablaufStoppen();
       return;
