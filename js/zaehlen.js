@@ -53,7 +53,7 @@ function zaehlArtWaehlen(wert) {
 const autoGewaehlt = () => { const z = zaehlSchritt(); return !!z && !lauf.pruefen && zaehlArt(z.id) === 'auto'; };
 const autoWartet = () => autoGewaehlt() && lauf.autoLos !== zaehlSchritt().id;
 const autoKnopfText = () => (autoWartet() ? 'Auto starten' : 'Auto weiter');
-const autoKnopfHtml = () => (autoGewaehlt() ? '<button type="button" class="gross" id="autostart" data-a="autostart">' + autoKnopfText() + '</button>' : '');
+const autoKnopfHtml = () => (autoGewaehlt() ? '<button type="button" class="auto-los" id="autostart" data-a="autostart">' + autoKnopfText() + '</button>' : '');
 function autoStarten() {
   if (!autoGewaehlt()) return;
   lauf.autoLos = zaehlSchritt().id;
