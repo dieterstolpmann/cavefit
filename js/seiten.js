@@ -212,6 +212,26 @@ const nebenbei = () => karte('<button type="button" class="zeile" data-a="eintra
   + zeile('aktiv', 'aktiv', 'Raus an die Luft', 'Spaziergang, Wanderung oder Radtour starten'));
 // Neue, leere Android-App: an die Daten aus dem Browser erinnern
 const umzugHinweis = () => (huelleDa() && !S().verlauf.length ? karte(zeile('daten', 'daten', 'Schon im Browser genutzt?', 'Hier deine gesicherte Datei laden')) : '');
+// Nur im Browser: Wo die Daten liegen. Die Android-App hat einen eigenen Speicher (siehe huelle.js).
+const WO_LIEGT = 'Deine Daten liegen in deinem Browser (z. B. Chrome). Beim Löschen der Websitedaten sind sie weg, auch wenn die App auf dem Startbildschirm liegt.';
+const SPEICHER_HINWEIS = 'cavefit.speicherhinweis'; // „1“ = nicht mehr zeigen
+function speicherHinweisWeg() { try { localStorage.setItem(SPEICHER_HINWEIS, '1'); } catch (e) { speicherFehler(); } }
+// Schützt der Abgleich wirklich? Erst nach einem gelungenen Abgleich und ohne offenen Fehler („kein Netz“ zählt nicht)
+function abgleichSchuetzt() {
+  const s = abgleich.stand();
+  return abgleich.an() && !!s.ok && (!s.fehler || s.fehler === 'netz');
+}
+// Erinnerung auf „Heute“: nur, wenn es etwas zu verlieren gibt und kein Abgleich schützt
+function speicherHinweis() {
+  let weg = false;
+  try { weg = localStorage.getItem(SPEICHER_HINWEIS) === '1'; } catch (e) { /* kein Speicher */ }
+  if (huelleDa() || weg || abgleichSchuetzt() || !(S().verlauf.length || S().archiv.length || S().folgen.length)) return '';
+  return '<div class="karte speicher-hinweis">' + text('<p>' + WO_LIEGT + (abgleich.an()
+    ? ' Der Geräte-Abgleich ist eingeschaltet, hat aber nicht geklappt. Sieh im Menü unter „Geräte-Abgleich“ nach.'
+    : ' Eine Sicherungsdatei oder der Geräte-Abgleich schützt dich davor.') + '</p>')
+    + '<div class="knoepfe"><button type="button" class="neben" data-a="gehe" data-seite="daten">Daten sichern</button>'
+    + '<button type="button" class="neben" data-a="speicher-weg">Nicht mehr zeigen</button></div></div>';
+}
 function heuteSeite() {
   const h = heuteAufbau(), tag = heuteTagIndex();
   const minuten = Math.max(1, Math.round(dauerVon(h.schritte || []) / 60));
@@ -250,6 +270,7 @@ function heuteSeite() {
     + ziel
     + hero
     + nebenbei()
+    + speicherHinweis()
     + vorschau
     + ab('Diese Woche') + woche
     + ab('Mehr') + karte(videoZugang() + zeile('plan', 'kalender', 'Mein Wochenplan', planText()) + zeile('dehnen', 'dehnen', 'Dehnen', 'Nach Radtour, Wanderung, langem Sitzen'))];
@@ -570,9 +591,16 @@ function testKarte() {
       ? '<button type="button" class="gross" data-a="testmodus-aus">Testmodus beenden</button><button type="button" class="neben" data-a="testmodus-neu">Kopie neu anlegen</button>'
       : '<button type="button" class="gross" data-a="testmodus-an">Testmodus einschalten</button>') + '</div>';
 }
+// Erster Satz auf „Daten sichern und laden“
+function datenOrt() {
+  if (huelleDa()) return 'Name, Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert.';
+  return abgleichSchuetzt()
+    ? 'Der Geräte-Abgleich speichert deinen Stand im Netz (Firebase, ein Dienst von Google). Nur in deinem Browser liegen die Weglinien deiner Touren, Geräte-Einstellungen wie Töne und Erinnerungen und die Anmeldung: Beim Löschen der Websitedaten sind sie weg.'
+    : WO_LIEGT;
+}
 function datenSeite() {
   return ['Daten sichern und laden', 'Auf diesem Gerät',
-    testKarte() + karte(text('<p>Name, Verlauf und Einstellungen werden nur auf diesem Gerät gespeichert. Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
+    testKarte() + karte(text('<p>' + datenOrt() + ' Mit „Sichern“ legst du eine Datei an, mit „Laden“ holst du sie wieder zurück (zum Beispiel auf ein neues Handy).</p>'
       + '<p><small>Die Datei enthält keine Konten. Sie enthält deinen Namen, deine Einheiten, die aufbewahrte Statistik und deine Einstellungen.</small></p>'))
     + '<div class="knoepfe"><button type="button" class="gross" data-a="daten-sichern">Daten sichern</button>'
     + '<button type="button" class="neben" data-a="daten-laden">Daten laden</button>'
@@ -634,7 +662,8 @@ function hilfeSeite() {
     ['Auf deinen Körper hören', 'CAVEfit ersetzt keinen ärztlichen Rat. Übe nur, was sich gut anfühlt, und höre bei Schmerz, Schwindel oder Atemnot auf. Bei Beschwerden vorher ärztlich fragen.']]) + zeile('firebase', 'daten', 'Eigenes Firebase einrichten', 'Anleitung für den Sync mit eigenem Firebase')];
 }
 function neuSeite() {
-  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.21.0</b></p><ul><li>Geräte-Abgleich jetzt über Firebase (Google-Anmeldung) statt über den Vermittler. Ohne Abgleich brauchst du nichts: kein Konto, kein Code.</li><li>Beim Einschalten zeigt die App vorher eine Vorschau. Deine bisherigen Daten gehen mit und werden zusammengeführt.</li><li>Neu in der Hilfe (und beim Geräte-Abgleich): „Eigenes Firebase einrichten“, für alle, die den Abgleich mit ihrem eigenen Firebase betreiben.</li><li>Für die Anmeldung in der Android-App brauchst du die App-Version 1.1.</li></ul>' + '<p><b>Version 0.20.0</b></p><ul><li>Neu im Menü unter „Daten und Info“: Geräte-Abgleich. Dein Stand (Einstellungen, Verlauf, Wochenplan, Übungen, Befinden) kann zwischen deinen Geräten geteilt werden. Standardmäßig ist er aus.</li><li>Ein Gerät richtet den Abgleich ein, die anderen koppeln sich mit einem Code. Für eine andere Person gibt es einen eigenen Code ohne dein Profil.</li><li>Gelöschte Einheiten kommen nicht zurück.</li><li>Unten auf „Daten sichern und laden“: „Alles löschen“. Es setzt CAVEfit auf diesem Gerät zurück (wie beim ersten Start), nach Sicherung und zweiter Nachfrage. Gespeicherte Sicherungsdateien bleiben erhalten.</li><li>Übungen mit Seitenwechsel: Zwischen den Seiten gibt es eine Pause „Seite wechseln“ (Einstellung „Seite wechseln“ im Menü, Standard 5 Sekunden, auch 0 für das alte Verhalten).</li><li>Neu unter „Daten und Info“: Testmodus. Er legt eine Kopie deiner Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt, und der Geräte-Abgleich ruht. Oben steht dann ein Hinweis „Testmodus“, mit „Beenden“ und „Kopie neu anlegen“.</li><li>Android-App: Unten steht die Version der Seite und die Version der App („App 1.0“).</li></ul>'
+  return ['Was ist neu', 'Version ' + MARKE.version, karte(text('<p><b>Version 0.23.0</b></p><ul><li>Im Browser sagt die App jetzt, wo deine Daten liegen: Beim Löschen der Websitedaten sind sie weg. Unter „Daten sichern und laden“ steht, was du dagegen tun kannst.</li><li>Das Symbol der Web-Version trägt ein „WEB“, so unterscheidest du es von der Android-App.</li></ul>'
+    + '<p><b>Version 0.21.0</b></p><ul><li>Geräte-Abgleich jetzt über Firebase (Google-Anmeldung) statt über den Vermittler. Ohne Abgleich brauchst du nichts: kein Konto, kein Code.</li><li>Beim Einschalten zeigt die App vorher eine Vorschau. Deine bisherigen Daten gehen mit und werden zusammengeführt.</li><li>Neu in der Hilfe (und beim Geräte-Abgleich): „Eigenes Firebase einrichten“, für alle, die den Abgleich mit ihrem eigenen Firebase betreiben.</li><li>Für die Anmeldung in der Android-App brauchst du die App-Version 1.1.</li></ul>' + '<p><b>Version 0.20.0</b></p><ul><li>Neu im Menü unter „Daten und Info“: Geräte-Abgleich. Dein Stand (Einstellungen, Verlauf, Wochenplan, Übungen, Befinden) kann zwischen deinen Geräten geteilt werden. Standardmäßig ist er aus.</li><li>Ein Gerät richtet den Abgleich ein, die anderen koppeln sich mit einem Code. Für eine andere Person gibt es einen eigenen Code ohne dein Profil.</li><li>Gelöschte Einheiten kommen nicht zurück.</li><li>Unten auf „Daten sichern und laden“: „Alles löschen“. Es setzt CAVEfit auf diesem Gerät zurück (wie beim ersten Start), nach Sicherung und zweiter Nachfrage. Gespeicherte Sicherungsdateien bleiben erhalten.</li><li>Übungen mit Seitenwechsel: Zwischen den Seiten gibt es eine Pause „Seite wechseln“ (Einstellung „Seite wechseln“ im Menü, Standard 5 Sekunden, auch 0 für das alte Verhalten).</li><li>Neu unter „Daten und Info“: Testmodus. Er legt eine Kopie deiner Daten an, an der du ausprobieren kannst. Deine echten Daten bleiben unberührt, und der Geräte-Abgleich ruht. Oben steht dann ein Hinweis „Testmodus“, mit „Beenden“ und „Kopie neu anlegen“.</li><li>Android-App: Unten steht die Version der Seite und die Version der App („App 1.0“).</li></ul>'
     + '<p><b>Version 0.19.3</b></p><ul><li>Die Schrift hat jetzt die Farbe der jeweiligen Phase: in der „Abfolge“ einer Übung, beim Anpassen (Zahnrad) und in den Einstellungen bei Vorbereitung, Pause und Erholung.</li><li>Android-App: Gibt es eine neue Fassung, sagt die App es auf „Heute“.</li></ul>'
     + '<p><b>Version 0.19.2</b></p><ul><li>Einseitige Dehnübungen haben jetzt in jeder Einheit auf beiden Seiten genug Zeit.</li><li>Eigene Dehnzeiten bitte einmal prüfen: Der Wert gilt für beide Seiten zusammen.</li></ul>'
     + '<p><b>Version 0.19.1</b></p><ul><li>„Fortschritt“: Der Wochenschnitt zählt nur die Wochen, seit du die App nutzt.</li></ul>'

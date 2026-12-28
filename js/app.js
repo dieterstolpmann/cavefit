@@ -169,6 +169,7 @@ document.addEventListener('click', e => {
     case 'abgleich-aus': return abgleichAus();
     case 'abgleich-jetzt': return abgleichJetzt();
     case 'abgleich-hinweis-weg': abgleich.hinweisWeg(); return zeichne();
+    case 'speicher-weg': speicherHinweisWeg(); return zeichne();
     case 'loesch-stufe': loeschStufe = Number(d.arg); return zeichne();
     case 'loesch-nur': return alleLoeschen(false);
     case 'loesch-netz': return alleLoeschen(true);

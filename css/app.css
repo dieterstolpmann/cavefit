@@ -421,3 +421,6 @@ span.eigen-kachel.art-uebung, span.eigen-kachel.art-alltag { background-color:va
 #tasche .t-zahl { font-size:7rem; line-height:1; font-weight:800; color:#d8c8b8; font-variant-numeric:tabular-nums; }
 #tasche .t-halt { width:100%; max-width:360px; min-height:72px; border-radius:16px; border:1px solid #5a4a3e; background:#15100d; color:#cbbcab; font:inherit; touch-action:none; }
 #tasche .t-halt.drueckt { background:#5a3a22; }
+/* Erinnerung auf „Heute“, wo die Daten liegen (nur im Browser) */
+.speicher-hinweis .knoepfe { grid-template-columns:1fr 1fr; margin:0; padding:.6rem 0 .7rem; }
+.speicher-hinweis .neben { margin:0; }
