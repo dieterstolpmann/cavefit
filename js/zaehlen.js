@@ -214,7 +214,8 @@ async function taschenWach() {
 function taschenZeigen() {
   tasche = document.createElement('div');
   tasche.id = 'tasche';
-  tasche.innerHTML = '<div><h2></h2><p class="t-ort"></p></div><div><p class="t-zahl" aria-live="off"></p><p class="t-stand" role="status"></p></div>'
+  tasche.innerHTML = '<div><h2></h2><p class="t-ort"></p></div><div class="t-bild"></div>'
+    + '<div><p class="t-zahl" aria-live="off"></p><p class="t-stand" role="status"></p></div>'
     + '<button type="button" class="t-halt">Zum Entsperren 2 Sekunden gedrückt halten</button>';
   for (const art of ['touchstart', 'touchmove']) tasche.addEventListener(art, e => e.preventDefault(), { passive: false });
   tasche.addEventListener('contextmenu', e => e.preventDefault());
@@ -254,6 +255,11 @@ function taschenStand() {
   const st = lauf.schritte[lauf.i], u = ueber(z.id), setze = (s, t) => { tasche.querySelector(s).textContent = t; };
   const laeuft = st.typ === 'uebung';
   setze('h2', u ? u.name : '');
+  // Zeichnung nur bei neuer Übung einsetzen, sonst lädt sie bei jedem Takt neu
+  const platz = tasche.querySelector('.t-bild');
+  if (u && platz.dataset.ue !== u.id) { platz.dataset.ue = u.id; platz.innerHTML = figurBild(u, 'muster figur'); }
+  const bild = platz.querySelector('img');
+  if (bild) bild.classList.toggle('gespiegelt', zweiteSeite(st));
   setze('.t-ort', AUTO_UEBUNGEN[z.id].ort + (E().ton ? '' : '. Achtung: Töne sind aus.'));
   setze('.t-zahl', laeuft ? lauf.zahl : Math.max(0, st.dur - lauf.s));
   setze('.t-stand', !laeuft ? (st.umsetzen ? 'Seite wechseln' : st.typ === 'bereit' ? 'Handy einstecken' : 'Pause')

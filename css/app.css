@@ -415,11 +415,19 @@ span.eigen-kachel.art-uebung, span.eigen-kachel.art-alltag { background-color:va
 /* auf kleinen Handys macht das Bild dem Umschalter Platz */
 @media (max-width:600px) and (max-height:780px) { .ablauf:has(.zaehlwahl) .ablauf-bild { width:min(40vw,18vh); } }
 .ablauf .unten .neben.alle { background:var(--knopf); color:var(--knopf-text); font-weight:700; }
-#tasche { position:fixed; inset:0; z-index:60; background:#000; color:#b9a999; display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center;
+#tasche { position:fixed; inset:0; z-index:60; background:#000; color:#eee3d6;display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center;
   padding:calc(env(safe-area-inset-top) + 32px) 20px calc(env(safe-area-inset-bottom) + 32px); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; overscroll-behavior:none; }
 #tasche p { margin:.3rem 0; }
-#tasche .t-zahl { font-size:7rem; line-height:1; font-weight:800; color:#d8c8b8; font-variant-numeric:tabular-nums; }
-#tasche .t-halt { width:100%; max-width:360px; min-height:72px; border-radius:16px; border:1px solid #5a4a3e; background:#15100d; color:#cbbcab; font:inherit; touch-action:none; }
+#tasche h2 { margin:0 0 .4rem; font-size:2rem; line-height:1.15; color:#fff; }
+#tasche .t-ort { font-size:1.25rem; }
+#tasche .t-zahl { font-size:7rem; line-height:1; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+#tasche .t-stand { font-size:1.6rem; font-weight:700; }
+/* die Zeichnung bekommt den Platz, der übrig bleibt, und ist etwas abgedunkelt */
+#tasche .t-bild { flex:1; min-height:0; width:100%; position:relative; margin:12px 0; pointer-events:none; }
+#tasche .t-bild .muster { position:absolute; inset:0; margin:auto; height:100%; width:auto; max-width:100%; max-height:340px; aspect-ratio:1; object-fit:contain; filter:brightness(.8); }
+#tasche img.gespiegelt { transform:scaleX(-1); }
+@media (max-height:500px) { #tasche .t-bild { visibility:hidden; } #tasche .t-zahl { font-size:5rem; } }
+#tasche .t-halt { width:100%; max-width:360px; min-height:72px; flex:none; border-radius:16px; border:1px solid #8a7362; background:#15100d; color:#fff; font:inherit; font-size:1.1rem; touch-action:none; }
 #tasche .t-halt.drueckt { background:#5a3a22; }
 /* Erinnerung auf „Heute“, wo die Daten liegen (nur im Browser) */
 .speicher-hinweis .knoepfe { grid-template-columns:1fr 1fr; margin:0; padding:.6rem 0 .7rem; }
